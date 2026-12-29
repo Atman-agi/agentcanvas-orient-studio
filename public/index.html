@@ -143,27 +143,80 @@
         </section>
       </aside>
 
-      <!-- MAIN RIGHT STAGE: A2A CANVAS + KPI BAR + 6 WORKSPACE TABS -->
+      <!-- MAIN RIGHT STAGE: CINEMA COVER + LIVE DAG + KPI RINGS + 7 WORKSPACE TABS -->
       <section class="studio-stage">
-        <!-- LIVE MULTI-AGENT ORCHESTRATION GRAPH -->
-        <div class="canvas-card">
-          <div class="canvas-head">
-            <div>
-              <span class="eyebrow">MULTI-AGENT CREATIVE ORCHESTRATION CANVAS</span>
-              <h2 id="active-project-title" data-i18n="welcome_title">欢迎来到 AgentCanvas · 东方故事工坊</h2>
-              <p id="active-project-subtitle" class="stage-sub" data-i18n="welcome_sub">输入中华文化或香港/大湾区 IP，多智能体工坊将端到端产出：世界观圣经 → 典籍校验剧本 → 镜头分镜与国风视觉 → 粤普英葡配音与译介 → IP 授权与出海合规交付包。</p>
+        <!-- ATMOSPHERIC CINEMA PROJECT COVER BANNER -->
+        <div class="cinema-hero" id="cinema-hero" style="display:none;">
+          <div class="cinema-hero-bg" id="cinema-hero-bg"></div>
+          <div class="cinema-hero-overlay">
+            <div class="cinema-hero-top">
+              <div>
+                <div class="hero-meta-pills" id="hero-meta-pills"></div>
+                <h2 id="active-project-title" class="cinema-title" data-i18n="welcome_title">欢迎来到 AgentCanvas · 东方故事工坊</h2>
+                <p id="active-project-subtitle" class="cinema-sub" data-i18n="welcome_sub"></p>
+              </div>
+              <div class="cinema-cta-group">
+                <button class="btn-cinema-play" id="btn-open-animatic">▶ <span data-i18n="btn_animatic">播放国风动态预告片</span></button>
+                <button class="btn-cinema-rec" id="btn-quick-webm">🎥 <span data-i18n="btn_export_webm">导出 720p .WebM</span></button>
+              </div>
             </div>
-            <div class="export-bar" id="export-bar" style="display:none;">
-              <span class="export-label" data-i18n="export_label">交付包一键导出：</span>
-              <button class="btn-export" data-format="fdx" title="Final Draft Standard Screenplay XML">🎬 .FDX 剧本</button>
-              <button class="btn-export" data-format="pdf" title="Bilingual Production Script & Compliance PDF">📄 .PDF 交付书</button>
-              <button class="btn-export" data-format="csv" title="Excel UTF-8 Shooting Schedule">📊 .CSV 拍摄表</button>
-              <button class="btn-export" data-format="html" title="Offline Interactive Pitch & Multilingual Voiceover">🌐 .HTML 互动包</button>
-              <button class="btn-export" data-format="json" title="Reusable Digital IP Asset Bundle">📦 .JSON IP资产</button>
+
+            <!-- SVG CIRCULAR KPI RINGS + EXPORT RIBBON -->
+            <div class="cinema-hero-bottom">
+              <div class="kpi-rings" id="kpi-ribbon">
+                <div class="ring-card">
+                  <svg class="ring-svg" viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="26"/><circle class="ring-fg jade" id="ring-consistency" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
+                  <div class="ring-info">
+                    <span class="ring-label" data-i18n="kpi_consistency">跨场景角色一致率</span>
+                    <strong class="ring-val" id="kpi-consistency">--</strong>
+                    <small id="kpi-consistency-sub">Character Visual DNA</small>
+                  </div>
+                </div>
+                <div class="ring-card">
+                  <svg class="ring-svg" viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="26"/><circle class="ring-fg gold" id="ring-cultural" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
+                  <div class="ring-info">
+                    <span class="ring-label" data-i18n="kpi_cultural">文化典籍考证率</span>
+                    <strong class="ring-val" id="kpi-cultural">--</strong>
+                    <small id="kpi-cultural-sub">权威古籍与非遗溯源</small>
+                  </div>
+                </div>
+                <div class="ring-card">
+                  <svg class="ring-svg" viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="26"/><circle class="ring-fg jade" id="ring-safety" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
+                  <div class="ring-info">
+                    <span class="ring-label" data-i18n="kpi_safety">内容安全与合规</span>
+                    <strong class="ring-val" id="kpi-safety">--</strong>
+                    <small id="kpi-safety-sub">Llama Guard 3 + 禁忌矩阵</small>
+                  </div>
+                </div>
+                <div class="ring-card">
+                  <svg class="ring-svg" viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="26"/><circle class="ring-fg seal" id="ring-license" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="16"/></svg>
+                  <div class="ring-info">
+                    <span class="ring-label" data-i18n="kpi_license">IP 授权归属分类</span>
+                    <strong class="ring-val" id="kpi-license" style="font-size:15px;">--</strong>
+                    <small id="kpi-license-sub">HK Cap.528 + SHA-256</small>
+                  </div>
+                </div>
+              </div>
+
+              <div class="export-bar" id="export-bar">
+                <span class="export-label" data-i18n="export_label">交付包一键导出：</span>
+                <button class="btn-export-dark" data-format="fdx" title="Final Draft Standard Screenplay XML">🎬 .FDX</button>
+                <button class="btn-export-dark" data-format="pdf" title="Bilingual Production Script & Compliance PDF">📄 .PDF</button>
+                <button class="btn-export-dark" data-format="csv" title="Excel UTF-8 Shooting Schedule">📊 .CSV</button>
+                <button class="btn-export-dark" data-format="html" title="Offline Interactive Pitch & Voiceover">🌐 .HTML</button>
+                <button class="btn-export-dark" data-format="json" title="Reusable Digital IP Asset Bundle">📦 .JSON</button>
+              </div>
             </div>
           </div>
+        </div>
 
-          <!-- INTERACTIVE 7-AGENT ORCHESTRATION PIPELINE -->
+        <!-- LIVE MULTI-AGENT ORCHESTRATION DAG + STREAMING FEED -->
+        <div class="canvas-card dag-card">
+          <div class="dag-header">
+            <span class="eyebrow" style="margin:0;">LIVE MULTI-AGENT ORCHESTRATION DAG · 9 MODULAR MCP TOOLS</span>
+            <span class="dag-badge" id="dag-status-badge">待命 · Ready</span>
+          </div>
+
           <div class="a2a-graph" id="a2a-graph">
             <div class="agent-node" data-tool="ip_worldview_manager">
               <div class="node-step">01</div>
@@ -209,29 +262,8 @@
             </div>
           </div>
 
-          <!-- KPI TELEMETRY RIBBON -->
-          <div class="kpi-ribbon" id="kpi-ribbon" style="display:none;">
-            <div class="kpi-card">
-              <span class="kpi-label" data-i18n="kpi_consistency">跨场景角色一致率</span>
-              <div class="kpi-val jade" id="kpi-consistency">--</div>
-              <div class="kpi-sub" id="kpi-consistency-sub">Character Visual DNA Lock</div>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label" data-i18n="kpi_cultural">文化典籍考证准确率</span>
-              <div class="kpi-val gold" id="kpi-cultural">--</div>
-              <div class="kpi-sub" id="kpi-cultural-sub">权威古籍与非遗出处校核</div>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label" data-i18n="kpi_safety">内容安全与出海合规评分</span>
-              <div class="kpi-val jade" id="kpi-safety">--</div>
-              <div class="kpi-sub" id="kpi-safety-sub">AI 安全审核 + 五大市场禁忌</div>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label" data-i18n="kpi_license">IP 授权归属分类</span>
-              <div class="kpi-val seal" id="kpi-license">--</div>
-              <div class="kpi-sub" id="kpi-license-sub">HK Cap.528 + SHA-256</div>
-            </div>
-          </div>
+          <!-- REAL-TIME SSE STREAMING REASONING FEED -->
+          <div id="sse-live-feed" class="sse-live-feed" style="display:none;"></div>
         </div>
 
         <!-- EMPTY HERO STATE (WHEN NO PROJECT LOADED YET) -->
@@ -263,7 +295,8 @@
             <button class="ws-tab" data-tab="storyboard">🎨 <span data-i18n="tab_storyboard">国风分镜与视觉</span> (<span id="tab-shot-count">0</span>)</button>
             <button class="ws-tab" data-tab="translations">🌍 <span data-i18n="tab_translations">中英葡粤译介与典故</span></button>
             <button class="ws-tab" data-tab="compliance">🛡️ <span data-i18n="tab_compliance">IP 授权与出海合规</span></button>
-            <button class="ws-tab" data-tab="worldview">📜 <span data-i18n="tab_worldview">世界观与角色 DNA</span></button>
+            <button class="ws-tab" data-tab="commercial">💎 <span data-i18n="tab_commercial">商业估值与 ESG</span></button>
+            <button class="ws-tab" data-tab="worldview">📜 <span data-i18n="tab_worldview">世界观与角色定妆</span></button>
             <button class="ws-tab" data-tab="traces">⚡ <span data-i18n="tab_traces">智能体执行轨迹</span></button>
           </div>
 
@@ -284,6 +317,7 @@
                     </select>
                     <button class="btn-sm btn-audio-qwen" id="btn-speak-yue">🎙️ <span data-i18n="btn_voice_yue">粤语配音</span></button>
                     <button class="btn-sm btn-audio-qwen" id="btn-speak-zh">🎙️ <span data-i18n="btn_voice_zh">国语配音</span></button>
+                    <button class="btn-sm btn-drama-play" id="btn-play-drama">🎭 <span data-i18n="btn_drama">多角色有声剧</span></button>
                     <button class="btn-sm btn-ghost" id="btn-speak-stop">■ <span data-i18n="btn_stop">停止</span></button>
                   </div>
                 </div>
@@ -366,10 +400,12 @@
                 <p class="small-muted" data-i18n="sb_desc">通过锁定角色视觉 DNA 与国风美学提示词，实时生成高清国风分镜并持久化归档，同步执行跨场景角色一致性核验。</p>
               </div>
               <div class="btn-row">
+                <button class="btn-jade-sm" id="btn-sb-animatic">▶ 播放动态预告片</button>
                 <button class="btn-seal-sm" id="btn-render-all-visuals">🎨 <span data-i18n="btn_render_all">渲染全部分镜国风视觉</span></button>
                 <button class="btn-outline-sm" id="btn-regen-storyboard">🎬 <span data-i18n="btn_regen_sb">重新设计镜头分镜</span></button>
               </div>
             </div>
+            <div id="consistency-filmstrip" class="consistency-filmstrip" style="display:none;"></div>
             <div id="dna-lock-banner" class="dna-banner"></div>
             <div id="storyboard-grid" class="storyboard-grid"></div>
           </div>
@@ -403,7 +439,19 @@
             <div id="compliance-workspace"></div>
           </div>
 
-          <!-- TAB 5: WORLDVIEW BIBLE -->
+          <!-- TAB 5: COMMERCIALIZATION, LICENSING & ESG -->
+          <div class="ws-pane" id="pane-commercial">
+            <div class="paper-card toolbar-card">
+              <div>
+                <h3>💎 <span data-i18n="com_title">商业发行矩阵、IP 授权估值、降本增效 ROI 与 ESG 影响力</span></h3>
+                <p class="small-muted" data-i18n="com_desc">为投资方、影视平台与品牌授权方自动测算多渠道发行策略、分层授权报价、与传统制作成本对比及非遗保护社会价值。</p>
+              </div>
+              <button class="btn-seal-sm" id="btn-run-commercial">💎 <span data-i18n="btn_run_com">生成/更新商业估值与 ESG 报告</span></button>
+            </div>
+            <div id="commercial-workspace"></div>
+          </div>
+
+          <!-- TAB 6: WORLDVIEW BIBLE -->
           <div class="ws-pane" id="pane-worldview">
             <div id="worldview-workspace" class="paper-card"></div>
           </div>
@@ -499,6 +547,7 @@
               <option value="cultural_translator">tools/call → cultural_translator (多语种文化译介)</option>
               <option value="compliance_ip_auditor">tools/call → compliance_ip_auditor (合规与安全审查)</option>
               <option value="cultural_voice_narrator">tools/call → cultural_voice_narrator (云端神经配音)</option>
+              <option value="ip_commercial_valuator">tools/call → ip_commercial_valuator (商业发行与 ESG 估值)</option>
             </select>
           </div>
           <div class="form-group">
@@ -578,6 +627,37 @@
     </div>
   </main>
 
+  <!-- CINEMA ANIMATIC THEATER MODAL (720P + GUOFENG SCORE + QWEN VOICE + WEBM EXPORT) -->
+  <div id="animatic-modal" class="lightbox" role="dialog" aria-modal="true">
+    <div class="animatic-theater">
+      <div class="theater-head">
+        <div>
+          <span class="eyebrow" style="color:#f5d790;margin:0;">ORIENTCANVAS CINEMA ANIMATIC ENGINE · 1280×720</span>
+          <h3 id="animatic-title" style="margin:2px 0 0;color:#fffdf8;font-family:var(--serif);">国风动态分镜预告片</h3>
+        </div>
+        <div class="btn-row" style="margin:0;">
+          <select id="animatic-voice-lang" class="voice-select" style="background:#1c2b40;color:#f6efe2;border-color:rgba(245,215,144,0.4);">
+            <option value="yue_hk">🎙️ 同步 Qwen 香港粤语配音 + 古筝配乐</option>
+            <option value="zh">🎙️ 同步 Qwen 标准国语配音 + 古筝配乐</option>
+            <option value="en">🎙️ Sync English Voiceover + Guofeng Score</option>
+            <option value="pt">🎙️ Sync Português Voiceover + Guofeng Score</option>
+            <option value="none">🎵 仅五声音阶古筝国风配乐（无旁白）</option>
+          </select>
+          <button id="btn-animatic-play" class="btn-jade-sm">▶ 播放预告片</button>
+          <button id="btn-animatic-webm" class="btn-seal-sm">🎥 录制导出 720p .WebM</button>
+          <button id="btn-animatic-close" class="btn-outline-sm" style="background:#1c2b40;color:#fff;border-color:rgba(255,255,255,0.2);">✕ 关闭</button>
+        </div>
+      </div>
+      <div class="theater-screen">
+        <canvas id="animatic-canvas" width="1280" height="720"></canvas>
+      </div>
+      <div class="theater-footer">
+        <div class="progress-track"><div id="animatic-progress-bar" class="progress-fill"></div></div>
+        <span id="animatic-time" class="theater-time">00:00 / 00:00</span>
+      </div>
+    </div>
+  </div>
+
   <!-- FULLSCREEN GUOFENG ARTWORK LIGHTBOX -->
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
     <div class="lightbox-inner">
@@ -596,6 +676,7 @@
     <div id="busy-text">多智能体正在云端协同创作中...</div>
   </div>
 
+  <script src="/animatic.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

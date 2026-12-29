@@ -7,6 +7,7 @@ import {
   toolCulturalKbVerifier,
   toolCulturalTranslator,
   toolGuofengVisualStudio,
+  toolIpCommercialValuator,
   toolIpWorldviewManager,
   toolScriptStoryboardDirector,
   toolStoryGenreEngine,
@@ -129,6 +130,18 @@ const MCP_TOOLS = [
         project_id: { type: "string", description: "Optional project ID for R2 archival" },
       },
       required: ["text"],
+    },
+  },
+  {
+    name: "ip_commercial_valuator",
+    description:
+      "Generate cross-platform distribution strategy, IP licensing monetization tiers, Traditional-vs-AI ROI analysis, and ESG cultural preservation impact report.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project_id: { type: "string", description: "Project ID to evaluate" },
+      },
+      required: ["project_id"],
     },
   },
 ];
@@ -383,6 +396,19 @@ export async function POST(request: Request) {
             text: String(args.text || "歡迎來到香港東方故事工坊。"),
             lang: (args.lang as AudioLang) || "yue_hk",
             voice: args.voice ? String(args.voice) : "longanqian_v3.1",
+            protocol: "mcp",
+          });
+          break;
+        }
+        case "ip_commercial_valuator": {
+          const ws = await loadFullProjectWorkspace(env, String(args.project_id || ""));
+          if (!ws || ws.episodes.length === 0) throw new Error("Project not found.");
+          toolOutput = await toolIpCommercialValuator(env, {
+            project_id: ws.project.id,
+            episode: ws.episodes[ws.episodes.length - 1],
+            worldview: ws.project.worldview_snapshot,
+            target_market: ws.project.target_market,
+            genre: ws.project.genre,
             protocol: "mcp",
           });
           break;

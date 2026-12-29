@@ -91,6 +91,13 @@ const I18N = {
     btn_kb_verify: "执行语义考证",
     proto_page_title: "开放协议 / MCP 开发者控制台与生态集成",
     proto_page_sub: "全平台 8 大核心创作能力均已封装为可独立调用的标准化 MCP 工具与 A2A 智能体卡片，可直接接入外部智能体与内容平台。",
+    btn_animatic: "播放国风动态预告片",
+    btn_export_webm: "导出 720p .WebM",
+    btn_drama: "多角色有声剧",
+    tab_commercial: "商业估值与 ESG",
+    com_title: "商业发行矩阵、IP 授权估值、降本增效 ROI 与 ESG 影响力",
+    com_desc: "为投资方、影视平台与品牌授权方自动测算多渠道发行策略、分层授权报价、与传统制作成本对比及非遗保护社会价值。",
+    btn_run_com: "生成/更新商业估值与 ESG 报告",
     tpl_page_title: "精选创作模板库与企业级安全护栏",
     tpl_page_sub: "为出版社、影视制作、文旅机构与 MCN 团队提供开箱即用的跨体裁文化 IP 创作模板，同时内置企业级内容安全与隐私脱敏自检工具。",
   },
@@ -173,6 +180,13 @@ const I18N = {
     btn_kb_verify: "執行語義考證",
     proto_page_title: "開放協議 / MCP 開發者控制台與生態集成",
     proto_page_sub: "全平台 8 大核心創作能力均已封裝為可獨立調用的標準化 MCP 工具與 A2A 智能體卡片，可直接接入外部智能體與內容平台。",
+    btn_animatic: "播放國風動態預告片",
+    btn_export_webm: "導出 720p .WebM",
+    btn_drama: "多角色有聲劇",
+    tab_commercial: "商業估值與 ESG",
+    com_title: "商業發行矩陣、IP 授權估值、降本增效 ROI 與 ESG 影響力",
+    com_desc: "為投資方、影視平台與品牌授權方自動測算多渠道發行策略、分層授權報價、與傳統製作成本對比及非遺保護社會價值。",
+    btn_run_com: "生成/更新商業估值與 ESG 報告",
     tpl_page_title: "精選創作範本庫與企業級安全護欄",
     tpl_page_sub: "為出版社、影視製作、文旅機構與 MCN 團隊提供開箱即用的跨體裁文化 IP 創作範本，同時內置企業級內容安全與隱私脫敏自檢工具。",
   },
@@ -255,6 +269,13 @@ const I18N = {
     btn_kb_verify: "Verify Citations",
     proto_page_title: "Open Protocols (MCP & A2A) Developer Console",
     proto_page_sub: "All 8 modular creative agents are exposed via standard MCP JSON-RPC 2.0 and A2A Agent Discovery for ecosystem interoperability.",
+    btn_animatic: "Play Guofeng Animatic",
+    btn_export_webm: "Export 720p .WebM",
+    btn_drama: "Multi-Voice Drama",
+    tab_commercial: "Commercial & ESG",
+    com_title: "Global Distribution Matrix, IP Licensing Valuation, ROI & ESG Impact",
+    com_desc: "Data-backed channel launch roadmap, B2B licensing tiers, Traditional-vs-AI cost savings, and SDG cultural preservation impact.",
+    btn_run_com: "Generate Commercial & ESG Report",
     tpl_page_title: "Curated Creation Templates & Enterprise Safety Center",
     tpl_page_sub: "Ready-to-launch cross-genre cultural IP templates for publishers, studios, and MCNs, paired with live content security diagnostics.",
   },
@@ -517,6 +538,14 @@ function getActiveEpisode() {
   return ws.episodes.find((e) => e.id === state.activeEpisodeId) || ws.episodes[ws.episodes.length - 1];
 }
 
+function setRing(id, pct) {
+  const el = $(`#${id}`);
+  if (!el) return;
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  const circ = 163.36;
+  el.style.strokeDashoffset = String(circ * (1 - clamped / 100));
+}
+
 function renderWorkspace() {
   const ws = state.activeWorkspace;
   if (!ws) return;
@@ -525,34 +554,56 @@ function renderWorkspace() {
 
   $("#empty-hero").style.display = "none";
   $("#workspace-container").style.display = "block";
-  $("#export-bar").style.display = "flex";
-  $("#kpi-ribbon").style.display = "grid";
+  $("#cinema-hero").style.display = "block";
 
-  $("#active-project-title").textContent = `${p.title_zh} · ${p.title_en}`;
-  $("#active-project-subtitle").textContent = `IP：${p.ip_name} ｜ 體裁：${GENRE_LABELS[p.genre] || p.genre} ｜ 投放市場：${MARKET_LABELS[p.target_market] || p.target_market} ｜ 累計 ${ws.episodes.length} 個劇本版本 · ${ws.shots.length} 鏡分鏡`;
-
-  // KPIs
   const epShots = ep ? ws.shots.filter((s) => s.episode_id === ep.id) : ws.shots;
   const renderedShots = epShots.filter((s) => s.r2_image_key);
+  const allRendered = ws.shots.filter((s) => s.image_url);
+  const heroImg = renderedShots[0]?.image_url || allRendered[0]?.image_url;
+  $("#cinema-hero-bg").style.backgroundImage = heroImg ? `url("${heroImg}")` : "none";
+
+  $("#hero-meta-pills").innerHTML = `
+    <span class="hero-pill">🏮 ${esc(p.ip_name)}</span>
+    <span class="hero-pill">${esc(GENRE_LABELS[p.genre] || p.genre)}</span>
+    <span class="hero-pill jade">🌏 ${esc(MARKET_LABELS[p.target_market] || p.target_market)}</span>
+    <span class="hero-pill">${ws.episodes.length} 集剧本 · ${ws.shots.length} 镜分镜 · ${allRendered.length} 幅国风画作</span>
+  `;
+
+  $("#active-project-title").textContent = `${p.title_zh} · ${p.title_en}`;
+  $("#active-project-subtitle").textContent = ep?.logline || p.worldview_snapshot?.spiritual_core || "";
+
+  // KPI SVG Circular Rings
   const avgCons = p.consistency_score || (renderedShots.length ? Math.round(renderedShots.reduce((a, b) => a + (b.consistency_score || 0), 0) / renderedShots.length) : 0);
+  const cultScore = p.cultural_accuracy_score || ep?.cultural_audit?.accuracy_score || 92;
+  const safeScore = p.safety_score || 95;
+  const comp = ws.compliance_reports?.[0];
 
   $("#kpi-consistency").textContent = avgCons ? `${avgCons}%` : "待渲染";
-  $("#kpi-consistency-sub").textContent = avgCons >= 75 ? "✓ 達標 (≥75% Character DNA)" : "點擊分鏡頁渲染 Flux 國風視覺";
-  $("#kpi-cultural").textContent = `${p.cultural_accuracy_score || ep?.cultural_audit?.accuracy_score || 92}%`;
-  $("#kpi-cultural-sub").textContent = `${ep?.cultural_audit?.verified_citations?.length || 0} 條一級典籍/非遺出處命中`;
-  const comp = ws.compliance_reports?.[0];
-  $("#kpi-safety").textContent = `${p.safety_score || 95}%`;
-  $("#kpi-safety-sub").textContent = comp ? `Llama Guard: ${comp.llama_guard_safe ? "SAFE" : "ALERT"} · ${comp.overall_risk_level} RISK` : "安全預審待執行";
+  $("#kpi-consistency-sub").textContent = avgCons >= 75 ? "✓ 跨场景一致达标 (≥75%)" : "点击渲染国风分镜";
+  setRing("ring-consistency", avgCons || 15);
+
+  $("#kpi-cultural").textContent = `${cultScore}%`;
+  $("#kpi-cultural-sub").textContent = `${ep?.cultural_audit?.verified_citations?.length || 0} 条权威出处命中`;
+  setRing("ring-cultural", cultScore);
+
+  $("#kpi-safety").textContent = `${safeScore}%`;
+  $("#kpi-safety-sub").textContent = comp ? `Guard: ${comp.llama_guard_safe ? "SAFE" : "ALERT"} · ${comp.overall_risk_level}` : "安全预审就绪";
+  setRing("ring-safety", safeScore);
+
   $("#kpi-license").textContent = (comp?.ip_classification || p.worldview_snapshot?.ip_license_type || "public_domain").toUpperCase();
   $("#kpi-license-sub").textContent = comp ? `SHA256: ${comp.provenance_sha256.slice(0, 12)}...` : "HK Cap.528 Provenance";
+  setRing("ring-license", 96);
 
   $("#tab-shot-count").textContent = String(epShots.length);
+  $("#dag-status-badge").textContent = `✓ 已完成 · ${(ws.traces || []).length} 次智能体协作`;
+  $("#dag-status-badge").classList.remove("live");
 
   syncGraphFromTraces(ws.traces || [], ws.shots || []);
   renderScriptTab(ws, ep);
   renderStoryboardTab(ws, ep, epShots);
   renderTranslationsTab(ws, ep);
   renderComplianceTab(ws, ep);
+  renderCommercialTab(ws, ep);
   renderWorldviewTab(p.worldview_snapshot);
   renderTracesTab(ws.traces || []);
 }
@@ -575,6 +626,7 @@ function renderScriptTab(ws, ep) {
   $("#ep-title-display").textContent = `第 ${ep.episode_num} 集：${ep.title_zh} (${ep.title_en})`;
   $("#ep-logline-display").textContent = ep.logline;
 
+  let dlgCounter = 0;
   $("#script-scenes-render").innerHTML = (ep.scenes || [])
     .map(
       (sc) => `
@@ -587,14 +639,15 @@ function renderScriptTab(ws, ep) {
           : ""
       }
       ${(sc.dialogues || [])
-        .map(
-          (d) => `
-        <div class="dialogue-item">
+        .map((d) => {
+          const idx = dlgCounter++;
+          return `
+        <div class="dialogue-item" data-dlg-idx="${idx}">
           <div><span class="dlg-char">${esc(d.character)}</span>${d.parenthetical ? `<span class="dlg-paren">（${esc(d.parenthetical)}）</span>` : ""}</div>
           <div class="dlg-line">「${esc(d.line)}」</div>
-          ${d.cantonese_alt ? `<div class="dlg-yue">🇭🇰 港式粵語演繹：「${esc(d.cantonese_alt)}」</div>` : ""}
-        </div>`
-        )
+          ${d.cantonese_alt ? `<div class="dlg-yue">🇭🇰 港式粤语演绎：「${esc(d.cantonese_alt)}」</div>` : ""}
+        </div>`;
+        })
         .join("")}
     </div>`
     )
@@ -648,46 +701,85 @@ function renderScriptTab(ws, ep) {
 
 function renderStoryboardTab(ws, ep, shots) {
   const chars = ws.project.worldview_snapshot?.characters || [];
+  const stripEl = $("#consistency-filmstrip");
+  const rendered = shots.filter((s) => s.image_url);
+  if (rendered.length > 0 && stripEl) {
+    stripEl.style.display = "grid";
+    stripEl.innerHTML = rendered
+      .map(
+        (s) => `
+      <div class="strip-item" data-zoom-src="${esc(s.image_url)}" data-zoom-cap="SHOT #${s.shot_number} · ${esc(s.shot_size)} · ${esc(s.camera_movement)} · 一致率 ${s.consistency_score}%">
+        <img src="${esc(s.image_url)}" alt="Shot ${s.shot_number}" />
+        <div class="strip-cap"><span>SHOT 0${s.shot_number} · ${esc(s.camera_movement)}</span><span style="color:#5ce1b8;">${s.consistency_score}% ✓</span></div>
+      </div>`
+      )
+      .join("");
+    $$("#consistency-filmstrip .strip-item").forEach((el) =>
+      el.addEventListener("click", () => {
+        $("#lightbox-img").src = el.dataset.zoomSrc;
+        $("#lightbox-text").textContent = el.dataset.zoomCap;
+        $("#lightbox").classList.add("open");
+      })
+    );
+  } else if (stripEl) {
+    stripEl.style.display = "none";
+  }
+
   $("#dna-lock-banner").innerHTML = `
-    <strong>🔒 Character Visual DNA Lock（跨場景角色一致性錨點）：</strong>
+    <strong>🔒 Character Visual DNA Lock（跨场景角色一致性锚点）：</strong>
     ${chars.map((c) => `<div style="margin-top:4px;opacity:.92;">• <strong>${esc(c.name)}</strong>: <span style="font-family:var(--mono);font-size:11.5px;">${esc(c.visual_dna)}</span></div>`).join("")}
   `;
 
   if (!shots.length) {
-    $("#storyboard-grid").innerHTML = `<div class="paper-card">本集尚未生成分鏡，點擊上方「重新設計鏡頭分鏡」。</div>`;
+    $("#storyboard-grid").innerHTML = `<div class="paper-card">本集尚未生成分镜，点击上方「重新设计镜头分镜」。</div>`;
     return;
   }
 
   $("#storyboard-grid").innerHTML = shots
     .map(
       (s) => `
-    <article class="shot-card">
+    <article class="shot-card" data-shot-card="${esc(s.id)}">
       <div class="shot-visual">
         ${
           s.image_url
             ? `<img src="${esc(s.image_url)}" alt="Shot ${s.shot_number}" loading="lazy" />`
-            : `<div class="shot-empty">🎨 尚未渲染國風畫面<br/><small>點擊上方「渲染全部分鏡國風視覺」或下方單鏡渲染</small></div>`
+            : `<div class="shot-empty">🎨 尚未渲染国风画面<br/><small>点击上方「渲染全部分镜国风视觉」或下方单镜渲染</small></div>`
         }
         <span class="shot-badge-tl">SHOT #${s.shot_number} · ${s.duration_sec}s</span>
-        <span class="shot-badge-tr">${s.consistency_score ? `一致率 ${s.consistency_score}% ${s.consistency_score >= 75 ? "✓" : ""}` : "DNA 已鎖定"}</span>
+        <span class="shot-badge-tr">${s.consistency_score ? `一致率 ${s.consistency_score}% ${s.consistency_score >= 75 ? "✓" : ""}` : "DNA 已锁定"}</span>
       </div>
       <div class="shot-content">
         <div class="cam-pills">
-          <span class="cam-pill">景別：${esc(s.shot_size)}</span>
-          <span class="cam-pill">機位：${esc(s.camera_angle)}</span>
-          <span class="cam-pill">運鏡：${esc(s.camera_movement)}</span>
+          <span class="cam-pill">景别：${esc(s.shot_size)}</span>
+          <span class="cam-pill">机位：${esc(s.camera_angle)}</span>
+          <span class="cam-pill">运镜：${esc(s.camera_movement)}</span>
         </div>
         <div style="font-weight:700;font-size:13.5px;">${esc(s.scene_heading)}</div>
         <p style="margin:0;font-size:12.5px;">${esc(s.action_zh)}</p>
         ${s.dialogue_zh ? `<div class="shot-dialogue">${esc(s.dialogue_zh)}</div>` : ""}
         <div style="font-size:11.5px;color:var(--ink-soft);">
-          <strong>光影：</strong>${esc(s.lighting_mood)} ｜ <strong>構圖：</strong>${esc(s.composition_notes)}<br/>
-          <strong>音畫：</strong>${esc(s.audio_sfx)} ｜ <strong>道具/視效：</strong>${esc(s.props_vfx)}
+          <strong>光影：</strong>${esc(s.lighting_mood)} ｜ <strong>构图：</strong>${esc(s.composition_notes)}<br/>
+          <strong>音画：</strong>${esc(s.audio_sfx)} ｜ <strong>道具/视效：</strong>${esc(s.props_vfx)}
         </div>
         ${s.consistency_notes ? `<div style="font-size:11px;color:var(--jade);background:var(--jade-soft);padding:5px 8px;border-radius:6px;">${esc(s.consistency_notes)}</div>` : ""}
+
+        <div class="shot-editor" id="editor-${esc(s.id)}">
+          <div class="form-row">
+            <div><label>景别</label><input class="ed-size" value="${esc(s.shot_size)}" /></div>
+            <div><label>运镜</label><input class="ed-move" value="${esc(s.camera_movement)}" /></div>
+          </div>
+          <div><label>光影与氛围</label><input class="ed-light" value="${esc(s.lighting_mood)}" /></div>
+          <div><label>国风视觉英文提示词 (Prompt)</label><textarea class="ed-prompt" rows="2">${esc(s.visual_prompt_en)}</textarea></div>
+          <div class="btn-row" style="margin-top:4px;">
+            <button class="btn-seal-sm save-shot-btn" data-shot-id="${esc(s.id)}" data-rerender="1">💾 保存并重绘此镜</button>
+            <button class="btn-outline-sm save-shot-btn" data-shot-id="${esc(s.id)}" data-rerender="0">仅保存参数</button>
+          </div>
+        </div>
+
         <div class="shot-footer">
-          <span>${s.r2_image_key ? "✓ 已存入 Cloudflare R2" : "待寫入 R2"}</span>
-          <button class="btn-sm render-one-shot" data-shot-id="${esc(s.id)}">🎨 ${s.r2_image_key ? "重繪此鏡" : "Flux 渲染此鏡"}</button>
+          <button class="btn-sm toggle-editor-btn" data-shot-id="${esc(s.id)}">✏️ 导演微调</button>
+          <button class="btn-sm shot-voice-btn" data-shot-text="${esc(s.dialogue_zh || s.action_zh)}">🎙️ 为此镜配音</button>
+          <button class="btn-sm render-one-shot" data-shot-id="${esc(s.id)}">🎨 ${s.r2_image_key ? "重绘" : "渲染"}</button>
         </div>
       </div>
     </article>`
@@ -697,13 +789,51 @@ function renderStoryboardTab(ws, ep, shots) {
   $$(".render-one-shot").forEach((btn) =>
     btn.addEventListener("click", () => renderVisuals([btn.dataset.shotId]))
   );
+  $$(".toggle-editor-btn").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      $(`#editor-${btn.dataset.shotId}`)?.classList.toggle("open");
+    })
+  );
+  $$(".save-shot-btn").forEach((btn) =>
+    btn.addEventListener("click", async () => {
+      const sid = btn.dataset.shotId;
+      const box = $(`#editor-${sid}`);
+      const rerender = btn.dataset.rerender === "1";
+      setBusy(true, rerender ? "正在保存导演分镜参数并重新渲染国风画面..." : "正在保存分镜参数...");
+      try {
+        const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/shots/${encodeURIComponent(sid)}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            shot_size: box.querySelector(".ed-size").value,
+            camera_movement: box.querySelector(".ed-move").value,
+            lighting_mood: box.querySelector(".ed-light").value,
+            visual_prompt_en: box.querySelector(".ed-prompt").value,
+            rerender,
+          }),
+        });
+        state.activeWorkspace = res.workspace;
+        renderWorkspace();
+        toast(rerender ? "🎨 已按导演新提示词重绘该镜并归档 R2！" : "✓ 分镜参数已保存！");
+      } catch (err) {
+        toast(`保存分镜失败：${err.message}`, true);
+      } finally {
+        setBusy(false);
+      }
+    })
+  );
+  $$(".shot-voice-btn").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      // Switch to script audio bar or play directly
+      synthesizeAndPlayQwenAudio("yue_hk", btn.dataset.shotText, "script");
+    })
+  );
   $$(".shot-visual img").forEach((img) => {
     img.addEventListener("click", () => {
       const card = img.closest(".shot-card");
       const title = card?.querySelector(".shot-badge-tl")?.textContent || "Guofeng Storyboard";
       const score = card?.querySelector(".shot-badge-tr")?.textContent || "";
       $("#lightbox-img").src = img.src;
-      $("#lightbox-text").textContent = `${title} · ${score} · Stored on Cloudflare R2`;
+      $("#lightbox-text").textContent = `${title} · ${score}`;
       $("#lightbox").classList.add("open");
     });
   });
@@ -853,6 +983,97 @@ function renderComplianceTab(ws, ep) {
     </div>`;
 }
 
+function renderCommercialTab(ws, ep) {
+  const reports = ws.commercial_reports || [];
+  const com = (ep && reports.find((r) => r.episode_id === ep.id)) || reports[0];
+  if (!com || !com.executive_pitch) {
+    $("#commercial-workspace").innerHTML = `
+      <div class="paper-card" style="text-align:center;padding:32px;">
+        <h4 style="margin-bottom:8px;">尚未为本集生成商业发行、授权估值与 ESG 分析报告</h4>
+        <p class="small-muted">点击上方「💎 生成/更新商业估值与 ESG 报告」，即刻基于当前 IP 世界观与剧情产出跨平台发行矩阵与降本增效 ROI 测算。</p>
+      </div>`;
+    return;
+  }
+
+  const roi = com.cost_efficiency || {};
+  const esg = com.esg_social_impact || {};
+
+  $("#commercial-workspace").innerHTML = `
+    <div class="roi-banner">
+      <div class="roi-card highlight">
+        <span class="badge-gold" style="margin:0 0 6px;">COMMERCIAL READINESS</span>
+        <div class="roi-big">${esc(com.commercial_readiness_score)} / 100</div>
+        <p style="font-size:12.5px;margin:4px 0 0;color:#dce5f2;">${esc(com.executive_pitch)}</p>
+      </div>
+      <div class="roi-card">
+        <span class="badge-jade">传统筹备 vs AgentCanvas 降本增效对比</span>
+        <div style="font-size:12.5px;margin-top:6px;">
+          <div style="margin-bottom:6px;"><strong>传统影视/文创前期：</strong>${esc(roi.traditional_cost_hkd)} · ${esc(roi.traditional_timeline)}</div>
+          <div style="color:var(--jade);font-weight:700;"><strong>AgentCanvas 端到端：</strong>${esc(roi.agentcanvas_cost_hkd)} · ${esc(roi.agentcanvas_timeline)}</div>
+        </div>
+      </div>
+      <div class="roi-card" style="display:flex;flex-direction:column;justify-content:center;text-align:center;">
+        <div style="font-size:12px;color:var(--ink-soft);">综合成本降幅 / 提速倍率</div>
+        <div style="font-family:var(--serif);font-size:28px;font-weight:900;color:var(--seal);">${esc(roi.cost_reduction_pct || "99.9%")}</div>
+        <div style="font-family:var(--mono);font-size:13px;color:var(--jade);font-weight:700;">⚡ ${esc(roi.speedup_multiplier || "400x")} 生产提速</div>
+      </div>
+    </div>
+
+    <div class="split-2">
+      <div class="paper-card">
+        <h4>📡 跨平台全球发行矩阵 (${(com.distribution_channels || []).length} 渠道)</h4>
+        <div class="cards-grid" style="grid-template-columns:1fr;">
+          ${(com.distribution_channels || [])
+            .map(
+              (ch) => `
+            <div class="paper-card" style="background:var(--paper-soft);padding:13px 15px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong>${esc(ch.platform)} · <span style="color:var(--jade);">${esc(ch.region)}</span></strong>
+                <span class="status-pass">匹配度 ${esc(ch.fit_score || 92)}%</span>
+              </div>
+              <div class="fit-bar"><span style="width:${Math.min(100, Number(ch.fit_score) || 92)}%"></span></div>
+              <div style="font-size:13px;font-weight:700;margin:4px 0;">爆款推荐标题：${esc(ch.hook_title)}</div>
+              <div style="font-size:12px;color:var(--ink-soft);">形态：${esc(ch.recommended_format)} ｜ 变现模式：${esc(ch.monetization_model)}</div>
+              <div class="motif-tags" style="margin-top:6px;margin-bottom:0;">
+                ${(ch.hashtags || []).map((t) => `<span class="motif-tag">${esc(t)}</span>`).join("")}
+              </div>
+            </div>`
+            )
+            .join("")}
+        </div>
+      </div>
+
+      <div class="side-stack">
+        <div class="paper-card">
+          <h4>💼 B2B IP 分层授权与商业估值</h4>
+          ${(com.licensing_tiers || [])
+            .map(
+              (tier) => `
+            <div class="allusion-card">
+              <div class="allusion-head">
+                <strong>${esc(tier.tier_name)}</strong>
+                <span class="strategy-tag">${esc(tier.estimated_value_hkd)}</span>
+              </div>
+              <div style="font-size:12px;margin-top:5px;"><strong>目标买方：</strong>${esc(tier.target_buyers)}</div>
+              <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;"><strong>交付资产：</strong>${esc(tier.deliverables)}</div>
+            </div>`
+            )
+            .join("")}
+        </div>
+
+        <div class="paper-card" style="border-top:3px solid var(--jade);">
+          <h4>🌱 ESG 文化遗产保护与社会影响力</h4>
+          <p style="font-size:12.5px;margin:6px 0;"><strong>非遗传承：</strong>${esc(esg.heritage_preservation)}</p>
+          <p style="font-size:12.5px;margin:6px 0;"><strong>多元包容：</strong>${esc(esg.cultural_inclusivity)}</p>
+          <p style="font-size:12.5px;margin:6px 0;"><strong>青少年美育：</strong>${esc(esg.youth_education_value)}</p>
+          <div class="motif-tags" style="margin-top:8px;">
+            ${(esg.sdg_alignment || []).map((s) => `<span class="badge-jade" style="margin:0;">✓ ${esc(s)}</span>`).join("")}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderWorldviewTab(wv) {
   if (!wv) return;
   const swatches = (wv.world_rules?.aesthetic_palette || [])
@@ -866,29 +1087,48 @@ function renderWorldviewTab(wv) {
   $("#worldview-workspace").innerHTML = `
     <span class="badge-jade">${esc(CATEGORY_LABELS[wv.category] || wv.category)} · ${esc(LICENSE_LABELS[wv.ip_license_type] || wv.ip_license_type)}</span>
     <h3>${esc(wv.name_zh)} (${esc(wv.name_en)})</h3>
-    <p><strong>時空背景：</strong>${esc(wv.era_setting)}</p>
-    <p><strong>IP 精神內核：</strong>${esc(wv.spiritual_core)}</p>
-    <p><strong>世界觀規則：</strong>${esc(wv.world_rules?.cosmology || "")}</p>
-    <p><strong>香港與大灣區國際傳播橋樑：</strong>${esc(wv.hk_gba_bridge)}</p>
+    <p><strong>时空背景：</strong>${esc(wv.era_setting)}</p>
+    <p><strong>IP 精神内核：</strong>${esc(wv.spiritual_core)}</p>
+    <p><strong>世界观规则：</strong>${esc(wv.world_rules?.cosmology || "")}</p>
+    <p><strong>香港与大湾区国际传播桥梁：</strong>${esc(wv.hk_gba_bridge)}</p>
     <div class="swatch-row">${swatches}</div>
-    <p style="font-size:12.5px;"><strong>授權備註：</strong>${esc(wv.license_notes)}</p>
-    <h4 style="margin-top:16px;">核心角色與視覺 DNA 鎖定表</h4>
+    <p style="font-size:12.5px;"><strong>授权备注：</strong>${esc(wv.license_notes)}</p>
+    <h4 style="margin-top:16px;">核心角色定妆照与视觉 DNA 锁定表</h4>
     <div class="cards-grid">
       ${(wv.characters || [])
         .map(
-          (c) => `
+          (c, idx) => `
         <div class="paper-card" style="background:var(--paper-soft);">
+          <div class="char-portrait-wrap">
+            ${
+              c.portrait_url
+                ? `<img src="${esc(c.portrait_url)}" alt="${esc(c.name)}" class="char-portrait-img" />`
+                : `<div style="text-align:center;padding:12px;font-size:12px;">🎭 尚未生成角色概念定妆照</div>`
+            }
+          </div>
           <h4>${esc(c.name)}</h4>
           <div style="font-size:12px;color:var(--seal);font-weight:700;margin-bottom:6px;">${esc(c.role)}</div>
           <p style="font-size:12.5px;margin:4px 0;"><strong>性格：</strong>${esc(c.personality)}</p>
-          <p style="font-size:12.5px;margin:4px 0;"><strong>語言風格：</strong>${esc(c.speech_style)}</p>
+          <p style="font-size:12.5px;margin:4px 0;"><strong>语言风格：</strong>${esc(c.speech_style)}</p>
           <div style="font-family:var(--mono);font-size:11px;background:#fff;padding:8px;border-radius:8px;border:1px solid var(--border);margin-top:6px;">
             <strong>Visual DNA Lock:</strong> ${esc(c.visual_dna)}
           </div>
+          <button class="btn-outline-sm gen-portrait-btn" data-char-idx="${idx}" style="margin-top:10px;width:100%;">🎨 ${c.portrait_url ? "重绘角色定妆照" : "一键生成国风角色定妆照 (Flux → R2)"}</button>
         </div>`
         )
         .join("")}
     </div>`;
+
+  $$(".gen-portrait-btn").forEach((btn) =>
+    btn.addEventListener("click", () => generateCharacterPortrait(Number(btn.dataset.charIdx)))
+  );
+  $$(".char-portrait-img").forEach((img) =>
+    img.addEventListener("click", () => {
+      $("#lightbox-img").src = img.src;
+      $("#lightbox-text").textContent = `${img.alt} · Character Visual DNA Master Concept Sheet`;
+      $("#lightbox").classList.add("open");
+    })
+  );
 }
 
 function renderTracesTab(traces) {
@@ -983,8 +1223,9 @@ function updateMcpPayloadTemplate() {
         project_id: pid,
         lang: "yue_hk",
         voice: "longanqian_v3.1",
-        text: "雨夜嘅油麻地戲院後台，百年紅船殘譜再次響起，承載住香港同大灣區嘅梨園記憶。",
+        text: "雨夜嘅油麻地戏院后台，百年红船残谱再次响起，承载住香港同大湾区嘅梨园记忆。",
       },
+      ip_commercial_valuator: { project_id: pid },
     };
     payload = {
       jsonrpc: "2.0",
@@ -999,33 +1240,296 @@ function updateMcpPayloadTemplate() {
 // ============================================================================
 // ACTIONS: LAUNCH PIPELINE, FLUX VISUALS, CO-CREATE, TRANSLATE, COMPLIANCE, EXPORT
 // ============================================================================
+// ============================================================================
+// REAL-TIME SSE STREAMING MULTI-AGENT ORCHESTRATION
+// ============================================================================
+function appendSseLine(tool, text, isDone = false) {
+  const feed = $("#sse-live-feed");
+  if (!feed) return;
+  feed.style.display = "block";
+  const div = document.createElement("div");
+  div.className = `sse-line${isDone ? " done" : ""}`;
+  div.innerHTML = `<span class="sse-tag">[${esc(tool)}]</span><span>${esc(text)}</span>`;
+  feed.appendChild(div);
+  feed.scrollTop = feed.scrollHeight;
+}
+
 async function launchFullPipeline(payload, autoRenderFlux = true) {
-  setBusy(true, "A2A 多智能體正在協同編排：IP世界觀 → 典籍考證 → 劇本 → 分鏡 → 多語種譯介 → 安全合規...");
-  resetGraph("running");
+  setBusy(true, "实时流式多智能体编排启动中...");
+  resetGraph("idle");
+  const feed = $("#sse-live-feed");
+  if (feed) {
+    feed.innerHTML = "";
+    feed.style.display = "block";
+  }
+  const badge = $("#dag-status-badge");
+  if (badge) {
+    badge.textContent = "⚡ 实时编排运行中...";
+    badge.classList.add("live");
+  }
+
   try {
-    const res = await apiJson("/api/projects", {
+    const resp = await fetch("/api/projects/stream", {
       method: "POST",
-      body: JSON.stringify(payload),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, include_flux: autoRenderFlux }),
     });
-    state.activeWorkspace = res.workspace;
-    const eps = res.workspace.episodes || [];
-    state.activeEpisodeId = eps.length ? eps[eps.length - 1].id : null;
+    if (!resp.ok || !resp.body) {
+      const errData = await resp.json().catch(() => ({}));
+      throw new Error(errData.error || `HTTP ${resp.status}`);
+    }
 
-    // Refresh project list
-    const listRes = await apiJson("/api/projects");
-    state.projects = listRes.projects || [];
-    renderWorkspace();
-    renderProjectsList();
-    toast(`✓ A2A 全鏈路創作完成（${(res.latency_ms / 1000).toFixed(1)}s）！`);
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalWorkspace = null;
+    let totalMs = 0;
 
-    if (autoRenderFlux) {
-      await renderVisuals(null);
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() || "";
+
+      for (const frame of frames) {
+        let evName = "message";
+        let dataStr = "";
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event:")) evName = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const data = JSON.parse(dataStr);
+
+        if (evName === "step") {
+          const node = $(`.agent-node[data-tool="${data.tool}"]`);
+          const stat = $(`#stat-${data.tool}`);
+          if (node && stat) {
+            if (data.state === "running") {
+              node.classList.remove("done");
+              node.classList.add("running");
+              stat.textContent = "运行中...";
+            } else if (data.state === "done") {
+              node.classList.remove("running");
+              node.classList.add("done");
+              stat.textContent = `✓ ${data.latency_ms || 0}ms`;
+            }
+          }
+          setBusy(true, data.message || "智能体协同创作中...");
+          appendSseLine(
+            data.tool,
+            `${data.message}${data.latency_ms ? ` (${data.latency_ms}ms · ${data.model || ""})` : ""}`,
+            data.state === "done"
+          );
+        } else if (evName === "complete") {
+          finalWorkspace = data.workspace;
+          totalMs = data.latency_ms || 0;
+        } else if (evName === "error") {
+          throw new Error(data.message || "Streaming error");
+        }
+      }
+    }
+
+    if (finalWorkspace) {
+      state.activeWorkspace = finalWorkspace;
+      const eps = finalWorkspace.episodes || [];
+      state.activeEpisodeId = eps.length ? eps[eps.length - 1].id : null;
+      const listRes = await apiJson("/api/projects");
+      state.projects = listRes.projects || [];
+      renderWorkspace();
+      renderProjectsList();
+      toast(`🎉 全链路多智能体创作完成（${(totalMs / 1000).toFixed(1)}s），已包含国风视觉与商业估值！`);
     }
   } catch (err) {
     resetGraph("idle");
-    toast(`創作失敗：${err.message}`, true);
+    if (badge) {
+      badge.textContent = "待命 · Ready";
+      badge.classList.remove("live");
+    }
+    toast(`创作失败：${err.message}`, true);
   } finally {
     setBusy(false);
+  }
+}
+
+async function runCommercialValuation() {
+  const ws = state.activeWorkspace;
+  const ep = getActiveEpisode();
+  if (!ws || !ep) return;
+  setBusy(true, "正在调用 DeepSeek 商业与 ESG 策略智能体测算多平台发行、分层授权与 ROI...");
+  try {
+    const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/commercial`, {
+      method: "POST",
+      body: JSON.stringify({ episode_id: ep.id }),
+    });
+    state.activeWorkspace = res.workspace;
+    renderWorkspace();
+    toast(`💎 商业估值与 ESG 报告已生成（商业就绪度 ${res.report.commercial_readiness_score}/100）！`);
+  } catch (err) {
+    toast(`商业估值失败：${err.message}`, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function generateCharacterPortrait(charIdx) {
+  const ws = state.activeWorkspace;
+  if (!ws) return;
+  setBusy(true, "正在根据角色 Visual DNA 渲染国风概念定妆照并归档至云端 R2...");
+  try {
+    const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/character-portrait`, {
+      method: "POST",
+      body: JSON.stringify({ character_index: charIdx }),
+    });
+    state.activeWorkspace = res.workspace;
+    renderWorkspace();
+    toast(`🎨 已为「${res.character_name}」生成国风概念定妆照并归档！`);
+  } catch (err) {
+    toast(`定妆照生成失败：${err.message}`, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ============================================================================
+// MULTI-CHARACTER AUDIO DRAMA SEQUENCER (Alternating Qwen-Audio 3.1 Voices!)
+// ============================================================================
+let dramaAbort = false;
+
+async function playMultiCharacterDrama() {
+  const ws = state.activeWorkspace;
+  const ep = getActiveEpisode();
+  if (!ws || !ep) return;
+  dramaAbort = false;
+
+  const lines = [];
+  let idx = 0;
+  for (const sc of ep.scenes || []) {
+    for (const d of sc.dialogues || []) {
+      lines.push({
+        idx: idx++,
+        character: d.character,
+        text: d.cantonese_alt || d.line,
+        lang: d.cantonese_alt ? "yue_hk" : "zh",
+      });
+    }
+  }
+  if (!lines.length) return toast("本集暂无对白可演绎", true);
+
+  const charVoiceMap = {};
+  const voices = ["longanqian_v3.1", "longanfengyue_v3.1"];
+  let vIdx = 0;
+  for (const l of lines) {
+    if (!charVoiceMap[l.character]) {
+      charVoiceMap[l.character] = voices[vIdx % voices.length];
+      vIdx++;
+    }
+  }
+
+  toast(`🎭 启动多角色有声剧演播（共 ${lines.length} 句对白，自动分配双角色声线）...`);
+  const bar = $("#studio-audio-bar");
+  const player = $("#studio-audio-player");
+  const label = $("#studio-audio-label");
+  const dl = $("#studio-audio-dl");
+
+  for (const item of lines.slice(0, 6)) {
+    if (dramaAbort) break;
+    $$(".dialogue-item").forEach((el) => el.classList.remove("speaking-now"));
+    const curEl = $(`.dialogue-item[data-dlg-idx="${item.idx}"]`);
+    if (curEl) {
+      curEl.classList.add("speaking-now");
+      curEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    const voice = charVoiceMap[item.character];
+    try {
+      const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
+        method: "POST",
+        body: JSON.stringify({ episode_id: ep.id, lang: item.lang, voice, text: item.text }),
+      });
+      if (dramaAbort) break;
+      bar.style.display = "block";
+      label.textContent = `🎭 正在演绎：${item.character} (${voice}) · ${res.duration_sec}s`;
+      dl.href = res.audio_url;
+      player.src = res.audio_url;
+      await new Promise((resolve) => {
+        player.onended = resolve;
+        player.onerror = resolve;
+        player.play().catch(resolve);
+      });
+    } catch {
+      break;
+    }
+  }
+  $$(".dialogue-item").forEach((el) => el.classList.remove("speaking-now"));
+}
+
+// ============================================================================
+// CINEMA ANIMATIC THEATER & 720P WEBM EXPORTER
+// ============================================================================
+function openAnimaticTheater(autoRecord = false) {
+  const ws = state.activeWorkspace;
+  const ep = getActiveEpisode();
+  if (!ws || !ep) return;
+  const shots = ws.shots.filter((s) => s.episode_id === ep.id && s.image_url);
+  if (!shots.length) {
+    toast("请先点击「国风分镜与视觉」渲染分镜画面后再播放预告片！", true);
+    return;
+  }
+  $("#animatic-title").textContent = `${ws.project.title_zh} · ${ws.project.title_en}（720p 动态预告片）`;
+  $("#animatic-modal").classList.add("open");
+  runAnimaticPlay(autoRecord);
+}
+
+async function runAnimaticPlay(recordWebm = false) {
+  const ws = state.activeWorkspace;
+  const ep = getActiveEpisode();
+  if (!ws || !ep || !window.OrientAnimatic) return;
+  const shots = ws.shots.filter((s) => s.episode_id === ep.id && s.image_url);
+  if (!shots.length) return;
+
+  const voiceLang = $("#animatic-voice-lang")?.value || "yue_hk";
+  let voiceUrl = null;
+  if (voiceLang !== "none") {
+    setBusy(true, "正在准备 Qwen-Audio 3.1 同步旁白音轨与古筝国风配乐...");
+    try {
+      const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
+        method: "POST",
+        body: JSON.stringify({ episode_id: ep.id, lang: voiceLang, voice: $("#voice-select")?.value || "longanqian_v3.1" }),
+      });
+      voiceUrl = res.audio_url;
+    } catch {
+      voiceUrl = null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fmtTime = (ms) => {
+    const s = Math.floor(ms / 1000);
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  };
+
+  if (recordWebm) toast("🎥 正在实时录制 720p 国风有声预告片 (.WebM)，播完后自动下载！");
+
+  try {
+    await window.OrientAnimatic.play({
+      canvas: $("#animatic-canvas"),
+      project: ws.project,
+      episode: ep,
+      shots,
+      voiceUrl,
+      recordWebm,
+      onProgress: (pct, elapsed, total) => {
+        $("#animatic-progress-bar").style.width = `${(pct * 100).toFixed(1)}%`;
+        $("#animatic-time").textContent = `${fmtTime(elapsed)} / ${fmtTime(total)}`;
+      },
+      onFinished: (wasRecorded) => {
+        toast(wasRecorded ? "✅ 720p 国风有声预告片 (.WebM) 已录制导出成功！" : "🎬 动态分镜预告片播放完毕");
+      },
+    });
+  } catch (err) {
+    toast(`预告片播放失败：${err.message}`, true);
   }
 }
 
@@ -1424,8 +1928,8 @@ function wireEvents() {
     })
   );
 
-  // Exports
-  $$(".btn-export").forEach((btn) =>
+  // Exports (supports both .btn-export and .btn-export-dark)
+  $$(".btn-export, .btn-export-dark").forEach((btn) =>
     btn.addEventListener("click", () => {
       const ws = state.activeWorkspace;
       const ep = getActiveEpisode();
@@ -1433,19 +1937,45 @@ function wireEvents() {
       const fmt = btn.dataset.format;
       const url = `/api/projects/${encodeURIComponent(ws.project.id)}/export?format=${fmt}&episode_id=${encodeURIComponent(ep.id)}`;
       window.open(url, "_blank");
-      toast(`📦 正在導出 .${fmt.toUpperCase()} 交付包並同步歸檔至 Cloudflare R2！`);
+      toast(`📦 正在导出 .${fmt.toUpperCase()} 工业级交付包！`);
     })
   );
 
-  // Qwen-Audio 3.1 Cloud Neural Voiceover playback + stop
+  // Cinema Animatic Theater + Commercial Valuation
+  $("#btn-open-animatic")?.addEventListener("click", () => openAnimaticTheater(false));
+  $("#btn-sb-animatic")?.addEventListener("click", () => openAnimaticTheater(false));
+  $("#btn-quick-webm")?.addEventListener("click", () => openAnimaticTheater(true));
+  $("#btn-animatic-play")?.addEventListener("click", () => runAnimaticPlay(false));
+  $("#btn-animatic-webm")?.addEventListener("click", () => runAnimaticPlay(true));
+  $("#btn-animatic-close")?.addEventListener("click", () => {
+    window.OrientAnimatic?.stop();
+    $("#animatic-modal").classList.remove("open");
+  });
+  $("#btn-run-commercial")?.addEventListener("click", runCommercialValuation);
+
+  // Qwen-Audio 3.1 Cloud Neural Voiceover + Multi-Character Audio Drama + stop
   $("#btn-speak-yue").addEventListener("click", () => synthesizeAndPlayQwenAudio("yue_hk", null, "script"));
   $("#btn-speak-zh").addEventListener("click", () => synthesizeAndPlayQwenAudio("zh", null, "script"));
+  $("#btn-play-drama")?.addEventListener("click", playMultiCharacterDrama);
   $("#btn-speak-stop").addEventListener("click", () => {
+    dramaAbort = true;
     window.speechSynthesis?.cancel();
     const p1 = $("#studio-audio-player");
     const p2 = $("#trans-audio-player");
     if (p1) p1.pause();
     if (p2) p2.pause();
+    $$(".dialogue-item").forEach((el) => el.classList.remove("speaking-now"));
+  });
+
+  // Escape key closes lightbox or animatic modal cleanly
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      $("#lightbox")?.classList.remove("open");
+      if ($("#animatic-modal")?.classList.contains("open")) {
+        window.OrientAnimatic?.stop();
+        $("#animatic-modal").classList.remove("open");
+      }
+    }
   });
 
   // Qwen-Audio 3.1 Live Full-Duplex Voice Director

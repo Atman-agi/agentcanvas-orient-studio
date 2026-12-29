@@ -88,6 +88,12 @@ export async function GET(request: Request) {
         description: "Synthesizes studio-grade 24kHz Cantonese, Mandarin, English, and Portuguese narration via qwen-audio-3.1-realtime-flash (cached in R2) and hosts a full-duplex live voice cultural director via qwen-audio-3.1-live (/api/voice-live).",
         tags: ["tts", "cantonese", "qwen-audio-3.1", "realtime-voice", "r2"],
       },
+      {
+        id: "ip_commercial_valuator",
+        name: "IP Commercialization, Licensing & ESG Strategist (商業發行、授權估值與ESG分析)",
+        description: "Generates multi-platform launch roadmaps, B2B licensing valuation tiers, Traditional-vs-AI ROI breakdowns, and ESG cultural preservation metrics.",
+        tags: ["commercial", "roi", "licensing", "esg"],
+      },
     ],
   };
 

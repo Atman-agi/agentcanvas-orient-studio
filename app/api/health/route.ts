@@ -42,7 +42,7 @@ export async function GET() {
         a2a_card: "/.well-known/agent.json",
         a2a_rpc: "/api/a2a",
         mcp_rpc: "/api/mcp",
-        mcp_tools_count: 8,
+        mcp_tools_count: 9,
       },
     });
   } catch (err) {

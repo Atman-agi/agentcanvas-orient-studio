@@ -230,6 +230,44 @@ export interface ComplianceReport {
   created_at?: string;
 }
 
+export interface CommercialReport {
+  id: string;
+  project_id: string;
+  episode_id: string;
+  commercial_readiness_score: number;
+  executive_pitch: string;
+  cost_efficiency: {
+    traditional_cost_hkd: string;
+    traditional_timeline: string;
+    agentcanvas_cost_hkd: string;
+    agentcanvas_timeline: string;
+    cost_reduction_pct: string;
+    speedup_multiplier: string;
+  };
+  distribution_channels: Array<{
+    platform: string;
+    region: string;
+    recommended_format: string;
+    hook_title: string;
+    hashtags: string[];
+    monetization_model: string;
+    fit_score: number;
+  }>;
+  licensing_tiers: Array<{
+    tier_name: string;
+    target_buyers: string;
+    deliverables: string;
+    estimated_value_hkd: string;
+  }>;
+  esg_social_impact: {
+    heritage_preservation: string;
+    cultural_inclusivity: string;
+    youth_education_value: string;
+    sdg_alignment: string[];
+  };
+  created_at?: string;
+}
+
 export interface ProjectSummary {
   id: string;
   ip_id: string;

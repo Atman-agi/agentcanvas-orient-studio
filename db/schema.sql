@@ -147,3 +147,12 @@ CREATE INDEX IF NOT EXISTS idx_shots_episode ON storyboard_shots(episode_id, sho
 CREATE INDEX IF NOT EXISTS idx_translations_episode ON translations(episode_id, target_lang);
 CREATE INDEX IF NOT EXISTS idx_traces_project ON agent_traces(project_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_kb_ip ON cultural_kb(ip_ref, category);
+
+CREATE TABLE IF NOT EXISTS commercial_reports (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  episode_id TEXT NOT NULL,
+  report_json TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_commercial_project ON commercial_reports(project_id, created_at);
