@@ -195,13 +195,13 @@ async function callOpenAiCompatStream(
 ): Promise<string> {
   const controller = new AbortController();
   let gotFirstToken = false;
-  // Fast 12s first-token watchdog; once tokens start flowing, allow up to 55s total!
+  // Fast 10s first-token watchdog; once tokens start flowing, allow up to 35s total!
   const firstTokenTimer = setTimeout(() => {
-    if (!gotFirstToken) controller.abort(new Error("First-token timeout (12s)"));
-  }, 12000);
+    if (!gotFirstToken) controller.abort(new Error("First-token timeout (10s)"));
+  }, 10000);
   const hardTimer = setTimeout(() => {
-    controller.abort(new Error("Stream total timeout (55s)"));
-  }, 55000);
+    controller.abort(new Error("Stream total timeout (35s)"));
+  }, 35000);
 
   try {
     const resp = await fetch(`${baseUrl.replace(/\/+$/, "")}/chat/completions`, {
@@ -327,9 +327,7 @@ export async function runLLMJson<T>(
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       errors.push(`DeepSeek: ${msg}`);
-      if (/timeout|abort|503|429/i.test(msg)) {
-        deepseekCooldownUntil = Date.now() + 60000;
-      }
+      deepseekCooldownUntil = Date.now() + 90000;
     }
   }
 

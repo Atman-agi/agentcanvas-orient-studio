@@ -393,11 +393,26 @@ window.OrientSwarmTheater = (function () {
       $("#swarm-progress-fill").style.width = `${state.progress}%`;
     }
 
+  function prettyModelTag(model) {
+    const m = String(model || "").toLowerCase();
+    if (!m) return "DONE";
+    if (m.includes("deepseek")) return "DeepSeek-V3";
+    if (m.includes("llama-guard")) return "Llama Guard 3";
+    if (m.includes("llama-3.3")) return "Llama-3.3-70B";
+    if (m.includes("llama-4")) return "Llama-4-Scout";
+    if (m.includes("flux")) return "Flux → R2";
+    if (m.includes("bge-m3")) return "BGE-M3";
+    if (m.includes("kv")) return "Edge KV";
+    if (m.includes("d1")) return "Cloudflare D1";
+    if (m.includes("synthesizer") || m.includes("vector")) return "Edge Cultural AI";
+    return String(model).split("/").pop().slice(0, 16);
+  }
+
     if (message && status === "done") {
       addHandoff({
         from: TOOL_NAMES[tool] || tool,
         to: "云端 D1 / R2",
-        protocol: model ? String(model).split("/").pop().slice(0, 14) : "DONE",
+        protocol: prettyModelTag(model),
         summary: message,
         isDone: true,
       });
