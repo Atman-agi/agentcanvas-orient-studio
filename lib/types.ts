@@ -9,9 +9,8 @@ export interface EnvBindings {
   DEEPSEEK_MODEL?: string;
   QWEN_API_KEY?: string;
   APP_NAME?: string;
-  CONTEST_TEAM_ID?: string;
-  CONTEST_TEAM_NAME?: string;
-  CONTEST_TRACK?: string;
+  APP_EDITION?: string;
+  APP_TAGLINE?: string;
 }
 
 export type IPCategory =

@@ -1325,7 +1325,7 @@ ${params.episode.script_markdown.slice(0, 2400)}`,
   );
 
   const provenancePayload = JSON.stringify({
-    team: "AC-EC-1075",
+    issuer: "AgentCanvas-OrientCanvas-Studio",
     project_id: params.project_id,
     episode_id: params.episode.id,
     ip_id: params.worldview.id,

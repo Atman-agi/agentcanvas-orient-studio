@@ -17,9 +17,7 @@ export async function GET() {
     return Response.json({
       status: "ok",
       app: env.APP_NAME || "AgentCanvas · 東方故事工坊 (OrientCanvas Studio)",
-      team_id: env.CONTEST_TEAM_ID || "AC-EC-1075",
-      team_name: env.CONTEST_TEAM_NAME || "AgentCanvas",
-      track: env.CONTEST_TRACK || "Education & Cultural Creativity · Scenario 14",
+      edition: "Studio v1.0",
       latency_ms: Date.now() - t0,
       bindings: {
         d1: { status: "connected", worldviews: wvCount?.c ?? 0, cultural_kb: kbCount?.c ?? 0, projects: prjCount?.c ?? 0, agent_traces: trCount?.c ?? 0 },

@@ -55,8 +55,7 @@
   },
   "vars": {
     "APP_NAME": "AgentCanvas · 東方故事工坊 (OrientCanvas Studio)",
-    "CONTEST_TEAM_ID": "AC-EC-1075",
-    "CONTEST_TEAM_NAME": "AgentCanvas",
-    "CONTEST_TRACK": "Education & Cultural Creativity · Scenario 14"
+    "APP_EDITION": "Studio v1.0",
+    "APP_TAGLINE": "AI Chinese Cultural IP Studio & Global Distribution"
   }
 }

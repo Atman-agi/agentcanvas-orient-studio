@@ -142,7 +142,7 @@ export async function GET() {
     serverInfo: {
       name: "agentcanvas-orient-mcp",
       version: "1.0.0",
-      team: "AgentCanvas (AC-EC-1075)",
+      publisher: "AgentCanvas Studio",
     },
     tools_count: MCP_TOOLS.length,
     tools: MCP_TOOLS,

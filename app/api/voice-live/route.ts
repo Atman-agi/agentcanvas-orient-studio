@@ -32,7 +32,7 @@ export async function GET(request: Request) {
   const lang = url.searchParams.get("lang") || "yue_hk";
   const voice = url.searchParams.get("voice") || "longanqian_v3.1";
 
-  let contextSummary = "香港「智賦香江」AI 智能體大賽 · 東方故事工坊（中華文化 IP 活化與香港國際傳播）";
+  let contextSummary = "AgentCanvas · 東方故事工坊（中華文化 IP 活化、影視分鏡與多語種國際傳播智能創作平台）";
   if (projectId) {
     const ws = await loadFullProjectWorkspace(env, projectId).catch(() => null);
     if (ws) {

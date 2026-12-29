@@ -4,11 +4,10 @@ export async function GET(request: Request) {
     protocolVersion: "0.3.0",
     name: "AgentCanvas · 東方故事工坊 (OrientCanvas Studio)",
     description:
-      "Multi-Agent Chinese Cultural IP Revitalization, Filmable Storyboarding, Guofeng Visual Synthesis, Multilingual Cultural Translation (CN/EN/PT/HK Cantonese), and IP Licensing & Overseas Compliance Studio built for Hong Kong AI Agent Challenge 2026 (Scenario 14).",
+      "Multi-Agent Chinese Cultural IP Revitalization, Filmable Storyboarding, Guofeng Visual Synthesis, Studio Neural Voiceover & Live Voice Director, Multilingual Cultural Translation (CN/EN/PT/HK Cantonese), and IP Licensing & Overseas Compliance Studio.",
     url: `${origin}/api/a2a`,
     provider: {
-      organization: "Team AgentCanvas (Participant Ref: AC-EC-1075)",
-      track: "Assigned Challenge · Education & Cultural Creativity · Scenario 14",
+      organization: "AgentCanvas · OrientCanvas Studio",
       url: origin,
     },
     version: "1.0.0",
