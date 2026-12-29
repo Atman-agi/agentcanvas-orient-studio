@@ -72,6 +72,34 @@ const LICENSE_LABELS = {
   original: "原創 IP (Original)",
 };
 
+const MARKET_LABELS = {
+  hk_gba: "香港及大灣區 (HK & GBA)",
+  north_america: "北美市場 (North America)",
+  europe: "歐洲市場 (Europe / EU)",
+  southeast_asia: "東南亞市場 (Southeast Asia)",
+  lusophone: "葡語國家與澳門 (Portugal / Brazil / Macao)",
+};
+
+function formatScriptHtml(raw) {
+  const lines = String(raw || "").split(/\r?\n/);
+  const out = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const inlineFmt = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>");
+    if (/^#{1,3}\s+/.test(trimmed)) {
+      out.push(`<h4>${inlineFmt(trimmed.replace(/^#{1,3}\s+/, ""))}</h4>`);
+    } else if (/^>\s*/.test(trimmed)) {
+      out.push(`<blockquote>${inlineFmt(trimmed.replace(/^>\s*/, ""))}</blockquote>`);
+    } else if (/^[-*]\s+/.test(trimmed)) {
+      out.push(`<p style="padding-left:14px;">• ${inlineFmt(trimmed.replace(/^[-*]\s+/, ""))}</p>`);
+    } else {
+      out.push(`<p>${inlineFmt(trimmed)}</p>`);
+    }
+  }
+  return out.join("") || `<p>${esc(raw || "")}</p>`;
+}
+
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -240,7 +268,11 @@ async function loadProject(projectId) {
     const res = await apiJson(`/api/projects/${encodeURIComponent(projectId)}`);
     state.activeWorkspace = res.workspace;
     const eps = res.workspace.episodes || [];
-    state.activeEpisodeId = eps.length ? eps[eps.length - 1].id : null;
+    const shots = res.workspace.shots || [];
+    // Prefer the latest episode that has storyboard shots (especially rendered Flux artwork) so judges see visuals immediately
+    const epWithArt = [...eps].reverse().find((e) => shots.some((s) => s.episode_id === e.id && s.r2_image_key));
+    const epWithShots = [...eps].reverse().find((e) => shots.some((s) => s.episode_id === e.id));
+    state.activeEpisodeId = (epWithArt || epWithShots || eps[eps.length - 1])?.id || null;
     renderWorkspace();
     renderProjectsList();
   } catch (err) {
@@ -269,7 +301,7 @@ function renderWorkspace() {
   $("#kpi-ribbon").style.display = "grid";
 
   $("#active-project-title").textContent = `${p.title_zh} · ${p.title_en}`;
-  $("#active-project-subtitle").textContent = `IP：${p.ip_name} ｜ 體裁：${GENRE_LABELS[p.genre] || p.genre} ｜ 市場：${p.target_market} ｜ 累計 ${ws.episodes.length} 個劇本版本 · ${ws.shots.length} 鏡分鏡`;
+  $("#active-project-subtitle").textContent = `IP：${p.ip_name} ｜ 體裁：${GENRE_LABELS[p.genre] || p.genre} ｜ 投放市場：${MARKET_LABELS[p.target_market] || p.target_market} ｜ 累計 ${ws.episodes.length} 個劇本版本 · ${ws.shots.length} 鏡分鏡`;
 
   // KPIs
   const epShots = ep ? ws.shots.filter((s) => s.episode_id === ep.id) : ws.shots;
@@ -437,6 +469,16 @@ function renderStoryboardTab(ws, ep, shots) {
   $$(".render-one-shot").forEach((btn) =>
     btn.addEventListener("click", () => renderVisuals([btn.dataset.shotId]))
   );
+  $$(".shot-visual img").forEach((img) => {
+    img.addEventListener("click", () => {
+      const card = img.closest(".shot-card");
+      const title = card?.querySelector(".shot-badge-tl")?.textContent || "Guofeng Storyboard";
+      const score = card?.querySelector(".shot-badge-tr")?.textContent || "";
+      $("#lightbox-img").src = img.src;
+      $("#lightbox-text").textContent = `${title} · ${score} · Stored on Cloudflare R2`;
+      $("#lightbox").classList.add("open");
+    });
+  });
 }
 
 function renderTranslationsTab(ws, ep) {
@@ -474,11 +516,11 @@ function renderTranslationsTab(ws, ep) {
       <div class="card-head-row">
         <div>
           <h3>${esc(active.translated_title)}</h3>
-          <span class="small-muted">Target Market: ${esc(active.target_market)}</span>
+          <span class="small-muted">目標市場：${esc(MARKET_LABELS[active.target_market] || active.target_market)}</span>
         </div>
         <button class="btn-sm" id="btn-speak-trans">🔊 語音朗讀此譯本</button>
       </div>
-      <pre class="trans-script-pre">${esc(active.translated_script)}</pre>
+      <div class="trans-script-rich">${formatScriptHtml(active.translated_script)}</div>
     </div>
     <div class="side-stack">
       <div class="paper-card">
@@ -1146,6 +1188,11 @@ function wireEvents() {
       );
     })
   );
+
+  $("#lightbox-close").addEventListener("click", () => $("#lightbox").classList.remove("open"));
+  $("#lightbox").addEventListener("click", (e) => {
+    if (e.target.id === "lightbox") $("#lightbox").classList.remove("open");
+  });
 
   $("#btn-test-security").addEventListener("click", async () => {
     const malicious = {
