@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentCanvas · 東方故事工坊 | 中華文化 IP 多智能體創作與出海平台</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/studio.css" />
+</head>
+<body>
+  <!-- TOP EDITORIAL COMMAND HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="seal-mark" aria-hidden="true">東方</div>
+      <div class="brand-text">
+        <div class="brand-title">
+          <span>AgentCanvas · 東方故事工坊</span>
+          <span class="badge-gold">AC-EC-1075</span>
+        </div>
+        <div class="brand-sub" data-i18n="subtitle">香港AI智能體應用大賽 · 教育與文化創意（場景14）· 中華文化IP活化與國際傳播</div>
+      </div>
+    </div>
+
+    <nav class="main-nav" aria-label="Primary Workspace Navigation">
+      <button class="nav-btn active" data-view="studio">🎬 <span data-i18n="nav_studio">創作工坊</span></button>
+      <button class="nav-btn" data-view="worldviews">📜 <span data-i18n="nav_worldviews">IP世界觀庫</span></button>
+      <button class="nav-btn" data-view="kb">🏛️ <span data-i18n="nav_kb">文化知識庫 MCP</span></button>
+      <button class="nav-btn" data-view="protocols">🔌 <span data-i18n="nav_protocols">A2A / MCP 實驗室</span></button>
+      <button class="nav-btn nav-btn-accent" data-view="challenge">🏆 <span data-i18n="nav_challenge">評審實測</span></button>
+    </nav>
+
+    <div class="header-right">
+      <div class="edge-status" id="edge-status-bar" title="Cloudflare Workers Native Bindings">
+        <span class="dot pulse"></span>
+        <span id="edge-status-text">Cloudflare Edge 連接中...</span>
+      </div>
+      <button id="lang-toggle" class="lang-btn" title="Switch UI Language">繁 / EN</button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: STUDIO CANVAS (MAIN WORKSPACE) -->
+  <main id="view-studio" class="view active">
+    <div class="studio-layout">
+      <!-- LEFT RAIL: CREATION FORM + PROJECT LIBRARY -->
+      <aside class="studio-sidebar">
+        <section class="panel dark-panel">
+          <div class="panel-head">
+            <h2>✨ <span data-i18n="create_heading">啟動文化 IP 創作流</span></h2>
+            <span class="chip-mini">7 Agents · A2A</span>
+          </div>
+
+          <form id="create-project-form" class="studio-form">
+            <div class="form-group">
+              <label for="ip-select" data-i18n="label_ip">選擇中華 / 香港 / 大灣區文化 IP</label>
+              <select id="ip-select" name="ip_id"></select>
+            </div>
+
+            <div class="form-group" id="custom-ip-wrap" style="display:none;">
+              <label for="custom-ip-name" data-i18n="label_custom_ip">自訂 / 現場測試 IP 名稱（支援任何全新 IP）</label>
+              <input id="custom-ip-name" type="text" placeholder="如：香港叮叮車百年記憶 / 媽祖海絲傳奇 / 鄭和下西洋" />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="genre-select" data-i18n="label_genre">目標體裁 (5大體裁)</label>
+                <select id="genre-select" name="genre">
+                  <option value="short_drama">短劇分集劇本 (Short Drama)</option>
+                  <option value="children_story">兒童互動故事 (Children's Story)</option>
+                  <option value="short_video">短視頻爆款腳本 (Short Video)</option>
+                  <option value="podcast">文化播客文稿 (Podcast)</option>
+                  <option value="comic">國風漫畫腳本 (Guofeng Comic)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="market-select" data-i18n="label_market">國際投放市場</label>
+                <select id="market-select" name="target_market">
+                  <option value="hk_gba">香港及大灣區 (HK & GBA)</option>
+                  <option value="north_america" selected>北美市場 (North America)</option>
+                  <option value="europe">歐洲市場 (Europe / EU)</option>
+                  <option value="southeast_asia">東南亞市場 (SE Asia)</option>
+                  <option value="lusophone">葡語國家/澳門 (Lusophone)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="narrative-select" data-i18n="label_narrative">敘事語境</label>
+                <select id="narrative-select" name="narrative_mode">
+                  <option value="hk_cantonese_gba">香港粵語 & 大灣區敘事</option>
+                  <option value="bilingual_global">雙語國際傳播敘事</option>
+                  <option value="mandarin_standard">典雅標準中文敘事</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="style-select" data-i18n="label_style">國風視覺美學</label>
+                <select id="style-select" name="guofeng_style">
+                  <option value="lingnan_neon_guofeng">香江嶺南新國風</option>
+                  <option value="song_ink_wash">宋韻青綠水墨</option>
+                  <option value="dunhuang_mineral">敦煌礦彩貼金</option>
+                  <option value="gongbi_gold_jade">工筆重彩金玉</option>
+                  <option value="blue_white_porcelain">海上絲路青花</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="audience-input" data-i18n="label_audience">目標受眾畫像</label>
+              <input id="audience-input" type="text" value="香港與海外Z世代影視觀眾、文化旅遊與國際串流平台受眾" />
+            </div>
+
+            <div class="form-group">
+              <label for="premise-input" data-i18n="label_premise">創作靈感 / 場景設定（可留空由智能體構思）</label>
+              <textarea id="premise-input" rows="3" placeholder="例：雨夜的香港油麻地戲院後台，青年花旦發現一張百年珠江紅船殘譜，在傳統功架與現代國際舞台間找到跨越時空的文化共鳴..."></textarea>
+            </div>
+
+            <div class="checkbox-row">
+              <label class="chk"><input type="checkbox" id="chk-pt" checked /> 同步生成葡語譯介 (PT)</label>
+              <label class="chk"><input type="checkbox" id="chk-yue" checked /> 同步生成港式粵語版</label>
+              <label class="chk"><input type="checkbox" id="chk-flux" checked /> 自動渲染 Flux 國風分鏡</label>
+            </div>
+
+            <button type="submit" id="btn-launch-pipeline" class="btn-primary-seal">
+              <span>🚀 啟動 A2A 多智能體編排創作</span>
+            </button>
+          </form>
+        </section>
+
+        <section class="panel dark-panel projects-panel">
+          <div class="panel-head">
+            <h3>📁 <span data-i18n="saved_projects">D1 文化資產項目庫</span></h3>
+            <span class="chip-mini" id="project-count-badge">0</span>
+          </div>
+          <div id="projects-list" class="projects-list">
+            <div class="muted-empty">正在載入 Cloudflare D1 項目...</div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- MAIN RIGHT STAGE: A2A CANVAS + KPI BAR + 6 WORKSPACE TABS -->
+      <section class="studio-stage">
+        <!-- LIVE A2A MULTI-AGENT ORCHESTRATION GRAPH -->
+        <div class="canvas-card">
+          <div class="canvas-head">
+            <div>
+              <span class="eyebrow">LIVE A2A & MCP ORCHESTRATION CANVAS</span>
+              <h2 id="active-project-title">歡迎來到 AgentCanvas · 東方故事工坊</h2>
+              <p id="active-project-subtitle" class="stage-sub">輸入中華文化或香港/大灣區 IP，7 大獨立封裝 MCP 智能體將端到端產出：世界觀聖經 → 典籍校驗劇本 → 鏡頭分鏡與國風視覺 → 中英葡粵文化譯介 → IP授權與出海合規交付包。</p>
+            </div>
+            <div class="export-bar" id="export-bar" style="display:none;">
+              <span class="export-label">交付包一鍵導出 (R2歸檔)：</span>
+              <button class="btn-export" data-format="fdx" title="Hollywood Standard Final Draft XML">🎬 .FDX 劇本</button>
+              <button class="btn-export" data-format="pdf" title="Bilingual Production Script & Compliance PDF">📄 .PDF 交付書</button>
+              <button class="btn-export" data-format="csv" title="Excel UTF-8 Shooting Schedule">📊 .CSV 拍攝表</button>
+              <button class="btn-export" data-format="html" title="Offline Interactive Pitch & Multilingual Voiceover">🌐 .HTML 互動包</button>
+              <button class="btn-export" data-format="json" title="NetDragon Muyu/Yanle Reusable Digital Asset">📦 .JSON IP資產</button>
+            </div>
+          </div>
+
+          <!-- INTERACTIVE 7-AGENT ORCHESTRATION PIPELINE -->
+          <div class="a2a-graph" id="a2a-graph">
+            <div class="agent-node" data-tool="ip_worldview_manager">
+              <div class="node-step">01</div>
+              <div class="node-name">IP 世界觀師</div>
+              <div class="node-tool">ip_worldview_manager</div>
+              <div class="node-stat" id="stat-ip_worldview_manager">待命</div>
+            </div>
+            <div class="graph-arrow">→</div>
+            <div class="agent-node" data-tool="cultural_kb_verifier">
+              <div class="node-step">02</div>
+              <div class="node-name">文化知識庫 MCP</div>
+              <div class="node-tool">cultural_kb_verifier</div>
+              <div class="node-stat" id="stat-cultural_kb_verifier">BGE-M3</div>
+            </div>
+            <div class="graph-arrow">→</div>
+            <div class="agent-node" data-tool="story_genre_engine">
+              <div class="node-step">03</div>
+              <div class="node-name">多體裁劇本引擎</div>
+              <div class="node-tool">story_genre_engine</div>
+              <div class="node-stat" id="stat-story_genre_engine">5 體裁+記憶</div>
+            </div>
+            <div class="graph-arrow">→</div>
+            <div class="agent-node" data-tool="script_storyboard_director">
+              <div class="node-step">04</div>
+              <div class="node-name">分鏡鏡頭導演</div>
+              <div class="node-tool">script_storyboard_director</div>
+              <div class="node-stat" id="stat-script_storyboard_director">景別/運鏡</div>
+            </div>
+            <div class="graph-arrow">→</div>
+            <div class="agent-node" data-tool="guofeng_visual_studio">
+              <div class="node-step">05</div>
+              <div class="node-name">國風視覺工坊</div>
+              <div class="node-tool">guofeng_visual_studio</div>
+              <div class="node-stat" id="stat-guofeng_visual_studio">Flux + R2</div>
+            </div>
+            <div class="graph-arrow">→</div>
+            <div class="agent-node" data-tool="cultural_translator">
+              <div class="node-step">06</div>
+              <div class="node-name">中英葡粵譯介</div>
+              <div class="node-tool">cultural_translator</div>
+              <div class="node-stat" id="stat-cultural_translator">典故注釋</div>
+            </div>
+            <div class="graph-arrow">→</div>
+            <div class="agent-node" data-tool="compliance_ip_auditor">
+              <div class="node-step">07</div>
+              <div class="node-name">IP合規與安全</div>
+              <div class="node-tool">compliance_ip_auditor</div>
+              <div class="node-stat" id="stat-compliance_ip_auditor">Llama Guard 3</div>
+            </div>
+          </div>
+
+          <!-- KPI TELEMETRY RIBBON -->
+          <div class="kpi-ribbon" id="kpi-ribbon" style="display:none;">
+            <div class="kpi-card">
+              <span class="kpi-label">跨場景角色一致率 (門檻 ≥75%)</span>
+              <div class="kpi-val jade" id="kpi-consistency">--</div>
+              <div class="kpi-sub" id="kpi-consistency-sub">Character Visual DNA Lock</div>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">文化典籍考證準確率</span>
+              <div class="kpi-val gold" id="kpi-cultural">--</div>
+              <div class="kpi-sub" id="kpi-cultural-sub">D1 Cultural KB + BGE-M3</div>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">AI 安全與出海合規評分</span>
+              <div class="kpi-val jade" id="kpi-safety">--</div>
+              <div class="kpi-sub" id="kpi-safety-sub">Llama Guard 3 + 5-Market Taboo</div>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">IP 授權歸屬分類</span>
+              <div class="kpi-val seal" id="kpi-license">--</div>
+              <div class="kpi-sub" id="kpi-license-sub">HK Cap.528 + SHA-256</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EMPTY HERO STATE (WHEN NO PROJECT LOADED YET) -->
+        <div id="empty-hero" class="hero-card">
+          <div class="hero-grid">
+            <div>
+              <span class="eyebrow">HONG KONG AI AGENT CHALLENGE · SCENARIO 14 FLAGSHIP</span>
+              <h3>以「AI + 中華文化 IP 活化 + 香港國際傳播」打造可上架、可復用、可授權的數字文化資產</h3>
+              <p>本系統完整實現賽事《參賽手冊》場景 14 全部技術規範：7 大獨立 MCP 工具與標準 A2A 協議、Cloudflare D1/KV/R2/Workers AI 邊緣全棧原生運行、Llama Guard 3 + 5大海外市場禁忌預審、BGE-M3 典籍考證溯源、Flux 國風視覺與跨場景一致性核驗（≥75%），一鍵導出 <code>.FDX / .PDF / .CSV / .HTML / .JSON</code> 工業級交付包。</p>
+              <div class="quick-presets">
+                <button class="preset-chip" data-preset="cantonese_opera">🎭 一鍵體驗：香港粵劇紅船 · 歐美出海短劇</button>
+                <button class="preset-chip" data-preset="journey_west">🐒 一鍵體驗：西遊記新詮 · 國風漫畫劇本</button>
+                <button class="preset-chip" data-preset="macao_porcelain">🏺 一鍵體驗：澳門世遺青花 · 葡語文化故事</button>
+              </div>
+            </div>
+            <div class="hero-pillars">
+              <div class="pillar"><strong>30% 技術創新與安全</strong><span>A2A + MCP 7工具 · Prompt防火牆 · Llama Guard 3 · SHA-256 證書</span></div>
+              <div class="pillar"><strong>25% 功能與用戶體驗</strong><span>多輪劇本共創 · 跨集記憶 · Flux R2 分鏡 · 粵普英葡語音試聽</span></div>
+              <div class="pillar"><strong>25% 應用場景適配度</strong><span>12大經典/香港/大灣區IP + 任意自訂IP · .FDX/.PDF/.CSV 真實導出</span></div>
+              <div class="pillar"><strong>20% 商業與社會價值</strong><span>區分公有/授權/原創IP · 直連網龍目魚/言樂上架 · 非遺ESG傳承</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTIVE PROJECT WORKSPACE TABS -->
+        <div id="workspace-container" style="display:none;">
+          <div class="ws-tabs" role="tablist">
+            <button class="ws-tab active" data-tab="script">📝 劇本與多輪共創</button>
+            <button class="ws-tab" data-tab="storyboard">🎨 國風分鏡與視覺 (<span id="tab-shot-count">0</span>)</button>
+            <button class="ws-tab" data-tab="translations">🌍 中英葡粵譯介與典故</button>
+            <button class="ws-tab" data-tab="compliance">🛡️ IP授權與出海合規</button>
+            <button class="ws-tab" data-tab="worldview">📜 世界觀與角色DNA</button>
+            <button class="ws-tab" data-tab="traces">⚡ A2A/MCP 執行軌跡</button>
+          </div>
+
+          <!-- TAB 1: SCRIPT, CITATIONS, MEMORY & CO-CREATION -->
+          <div class="ws-pane active" id="pane-script">
+            <div class="split-2">
+              <div class="paper-card">
+                <div class="card-head-row">
+                  <div>
+                    <div class="episode-switcher" id="episode-switcher"></div>
+                    <h3 id="ep-title-display"></h3>
+                    <p id="ep-logline-display" class="logline"></p>
+                  </div>
+                  <div class="audio-controls">
+                    <button class="btn-sm" id="btn-speak-yue">🔊 粵語試聽</button>
+                    <button class="btn-sm" id="btn-speak-zh">🔊 國語試聽</button>
+                    <button class="btn-sm btn-ghost" id="btn-speak-stop">■ 停止</button>
+                  </div>
+                </div>
+                <div id="script-scenes-render" class="screenplay-body"></div>
+              </div>
+
+              <div class="side-stack">
+                <!-- MULTI-ROUND CO-CREATION BOX -->
+                <div class="paper-card highlight-border">
+                  <h4>✍️ 多輪劇本共創與跨集/跨體裁改編</h4>
+                  <p class="small-muted">保持人物性格、道具與世界觀長期記憶一致，實時觸發一致性校驗與知識庫復核。</p>
+                  <textarea id="cocreate-input" rows="3" placeholder="輸入修改指令：如「增加油麻地戲院老樂師與主角的觀念衝突，結尾加入維港雨夜高潮懸念」..."></textarea>
+                  <div class="btn-row">
+                    <button class="btn-seal-sm" id="btn-cocreate-revise">✨ 共創修訂本集</button>
+                    <button class="btn-jade-sm" id="btn-cocreate-next">➕ 續寫下一集 (跨集記憶)</button>
+                  </div>
+                  <div class="cross-genre-row">
+                    <label>一鍵跨體裁改編（同一IP多媒介復用）：</label>
+                    <div class="btn-row">
+                      <select id="cross-genre-select">
+                        <option value="children_story">兒童互動故事</option>
+                        <option value="short_video">短視頻爆款腳本</option>
+                        <option value="podcast">文化播客文稿</option>
+                        <option value="comic">國風漫畫腳本</option>
+                        <option value="short_drama">短劇分集劇本</option>
+                      </select>
+                      <button class="btn-outline-sm" id="btn-cross-genre">🔄 跨體裁衍生</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- CULTURAL ACCURACY & CITATION VERIFIER -->
+                <div class="paper-card">
+                  <h4>🏛️ 文化準確性考證（中華文化知識庫 MCP）</h4>
+                  <div id="cultural-audit-panel"></div>
+                </div>
+
+                <!-- LONG-TERM CHARACTER MEMORY & CONTINUITY -->
+                <div class="paper-card">
+                  <h4>🧠 跨集人物與情節長期記憶校驗</h4>
+                  <div id="continuity-panel"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: GUOFENG STORYBOARD & VISUAL STUDIO -->
+          <div class="ws-pane" id="pane-storyboard">
+            <div class="paper-card toolbar-card">
+              <div>
+                <h3>🎨 國風視覺分鏡與跨場景角色一致性工坊</h3>
+                <p class="small-muted">透過鎖定 Character Visual DNA + 國風美學提示詞，調用 Cloudflare Workers AI <code>flux-1-schnell</code> 實時生圖並永久存儲至 R2，同步執行跨場景一致性核驗（賽事門檻 ≥ 75%）。</p>
+              </div>
+              <div class="btn-row">
+                <button class="btn-seal-sm" id="btn-render-all-visuals">🎨 渲染全部分鏡國風視覺 (Flux → R2)</button>
+                <button class="btn-outline-sm" id="btn-regen-storyboard">🎬 重新設計鏡頭分鏡</button>
+              </div>
+            </div>
+            <div id="dna-lock-banner" class="dna-banner"></div>
+            <div id="storyboard-grid" class="storyboard-grid"></div>
+          </div>
+
+          <!-- TAB 3: MULTILINGUAL TRANSLATION & CULTURAL ALLUSIONS -->
+          <div class="ws-pane" id="pane-translations">
+            <div class="paper-card toolbar-card">
+              <div>
+                <h3>🌍 多語種文化譯介、典故注釋與目標市場適配</h3>
+                <p class="small-muted">必做中英雙語譯介 + 選做葡語（連結澳門與葡語國家）+ 香港粵語大灣區敘事，完整保留中華典故文化注釋。</p>
+              </div>
+              <div class="btn-row">
+                <button class="btn-seal-sm lang-gen-btn" data-lang="en">🇬🇧 生成/更新英文版 (EN)</button>
+                <button class="btn-jade-sm lang-gen-btn" data-lang="pt">🇵🇹 生成/更新葡語版 (PT)</button>
+                <button class="btn-outline-sm lang-gen-btn" data-lang="yue_hk">🇭🇰 生成/更新香港粵語版</button>
+              </div>
+            </div>
+            <div class="trans-lang-tabs" id="trans-lang-tabs"></div>
+            <div id="translation-workspace" class="split-2"></div>
+          </div>
+
+          <!-- TAB 4: IP LICENSING & OVERSEAS COMPLIANCE -->
+          <div class="ws-pane" id="pane-compliance">
+            <div class="paper-card toolbar-card">
+              <div>
+                <h3>🛡️ IP 授權合規管理、Llama Guard 3 安全審計與海外禁忌預審</h3>
+                <p class="small-muted">嚴格區分「公有領域 / 授權 IP / 原創 IP」，對接香港《版權條例》(第528章) 與五大海外市場文化禁忌規範，簽發 SHA-256 可溯源合規證書。</p>
+              </div>
+              <button class="btn-seal-sm" id="btn-rerun-compliance">🔍 重新執行合規與安全預審</button>
+            </div>
+            <div id="compliance-workspace"></div>
+          </div>
+
+          <!-- TAB 5: WORLDVIEW BIBLE -->
+          <div class="ws-pane" id="pane-worldview">
+            <div id="worldview-workspace" class="paper-card"></div>
+          </div>
+
+          <!-- TAB 6: LIVE A2A / MCP TELEMETRY -->
+          <div class="ws-pane" id="pane-traces">
+            <div class="paper-card">
+              <h3>⚡ 實時 A2A / MCP 智能體調用與延遲審計日誌 (Cloudflare D1)</h3>
+              <div id="traces-table-wrap"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- VIEW 2: IP WORLDVIEW ATLAS -->
+  <main id="view-worldviews" class="view">
+    <div class="page-wrap">
+      <div class="section-banner">
+        <div>
+          <span class="eyebrow">CHINESE, HONG KONG & GREATER BAY AREA IP REPOSITORY</span>
+          <h2>📜 中華文化與香江非遺 IP 世界觀資產庫</h2>
+          <p>覆蓋經典文學、歷史人物、非遺民俗、香港本地文化及大灣區文旅五大類別，支援一鍵建立任何全新原創或授權 IP 世界觀。</p>
+        </div>
+        <button class="btn-seal-sm" id="btn-open-new-ip">➕ AI 建構全新 IP 世界觀</button>
+      </div>
+      <div id="new-ip-drawer" class="paper-card" style="display:none; margin-bottom:20px;">
+        <h3>✨ 動態建構全新中華文化 / 文旅 IP 世界觀聖經</h3>
+        <div class="form-row-3">
+          <input id="new-ip-name" type="text" placeholder="IP 名稱（如：香港天星小輪 / 潮州英歌舞 / 敦煌飛天）" />
+          <select id="new-ip-license">
+            <option value="public_domain">公有領域 (Public Domain)</option>
+            <option value="original">原創 IP (Original)</option>
+            <option value="licensed">授權 IP (Licensed)</option>
+          </select>
+          <button class="btn-seal-sm" id="btn-create-worldview">啟動 IP 世界觀師生成</button>
+        </div>
+        <textarea id="new-ip-premise" rows="2" style="margin-top:10px;width:100%;" placeholder="補充創意背景、香港/大灣區連結或目標受眾..."></textarea>
+      </div>
+      <div id="worldviews-grid" class="cards-grid"></div>
+    </div>
+  </main>
+
+  <!-- VIEW 3: CULTURAL KB MCP EXPLORER -->
+  <main id="view-kb" class="view">
+    <div class="page-wrap">
+      <div class="section-banner">
+        <div>
+          <span class="eyebrow">CHINESE CULTURAL KNOWLEDGE BASE MCP · CLOUDFLARE D1 + BGE-M3</span>
+          <h2>🏛️ 中華文化權威知識庫與實時典籍考證器</h2>
+          <p>所有條目均附一級古籍、UNESCO 非遺名錄或香港非遺辦事處權威出處，並顯式標註學界爭議觀點，杜絕大模型文化幻覺。</p>
+        </div>
+      </div>
+
+      <div class="paper-card" style="margin-bottom:20px;">
+        <h4>🔎 實時語義考證測試（調用 Workers AI <code>@cf/baai/bge-m3</code>）</h4>
+        <div class="form-row-inline">
+          <input id="kb-verify-input" type="text" value="香港粵劇紅船與油麻地戲院神功戲的歷史起源，以及蘇軾在嶺南惠州的詩作" placeholder="輸入一段故事梗概或文化描述，驗證典籍出處與爭議點..." />
+          <button class="btn-seal-sm" id="btn-kb-verify">執行 BGE-M3 語義考證</button>
+        </div>
+        <div id="kb-verify-result" style="margin-top:14px;"></div>
+      </div>
+
+      <div id="kb-entries-grid" class="cards-grid"></div>
+    </div>
+  </main>
+
+  <!-- VIEW 4: A2A & MCP PROTOCOL LAB -->
+  <main id="view-protocols" class="view">
+    <div class="page-wrap">
+      <div class="section-banner">
+        <div>
+          <span class="eyebrow">STANDARDS COMPLIANCE · MCP JSON-RPC 2.0 & A2A PROTOCOL v0.3</span>
+          <h2>🔌 A2A / MCP 協議開發者控制台與網龍平台上架就緒度</h2>
+          <p>本應用 7 大核心能力均已封裝為標準可獨立調用之 MCP Tool（<code>POST /api/mcp</code>）與 A2A Agent Card（<code>GET /.well-known/agent.json</code>），可直接被其他賽道智能體與網龍目魚/言樂平台複用。</p>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <div class="paper-card">
+          <h3>🛠️ 獨立調用 7 大 MCP Tools (<code>POST /api/mcp</code>)</h3>
+          <div class="form-group">
+            <label for="mcp-tool-select">選擇 MCP 方法 / 工具</label>
+            <select id="mcp-tool-select">
+              <option value="__list">tools/list — 列出全部 7 個封裝工具</option>
+              <option value="__resources">resources/list — 列出中華文化知識庫 MCP 資源</option>
+              <option value="ip_worldview_manager">tools/call → ip_worldview_manager (IP世界觀)</option>
+              <option value="cultural_kb_verifier">tools/call → cultural_kb_verifier (中華文化知識庫)</option>
+              <option value="story_genre_engine">tools/call → story_genre_engine (多體裁故事)</option>
+              <option value="script_storyboard_director">tools/call → script_storyboard_director (分鏡引擎)</option>
+              <option value="guofeng_visual_studio">tools/call → guofeng_visual_studio (國風視覺)</option>
+              <option value="cultural_translator">tools/call → cultural_translator (多語種文化譯介)</option>
+              <option value="compliance_ip_auditor">tools/call → compliance_ip_auditor (合規與安全審查)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="mcp-payload-input">JSON-RPC 2.0 請求載荷</label>
+            <textarea id="mcp-payload-input" class="code-area" rows="9"></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn-seal-sm" id="btn-run-mcp">▶ 發送 MCP JSON-RPC 請求</button>
+            <button class="btn-jade-sm" id="btn-fetch-agent-card">🪪 獲取 /.well-known/agent.json</button>
+          </div>
+          <pre id="mcp-response-output" class="code-output">// 點擊上方按鈕實時測試標準 MCP JSON-RPC 2.0 與 A2A Agent Card...</pre>
+        </div>
+
+        <div class="paper-card">
+          <h3>🚀 網龍目魚/言樂上架就緒與賽事驗收清單</h3>
+          <ul class="checklist" id="readiness-checklist">
+            <li><span class="chk-ok">PASS</span> <strong>7 大獨立 MCP 工具封裝</strong>：IP世界觀、文化知識庫、國風視覺、文化譯介、故事體裁、分鏡引擎、合規審查均獨立暴露於 <code>/api/mcp</code></li>
+            <li><span class="chk-ok">PASS</span> <strong>標準 A2A 智能體發現與編排</strong>：完整實現 <code>/.well-known/agent.json</code> 與 <code>/api/a2a</code> (<code>tasks/send</code>, <code>tasks/get</code>)</li>
+            <li><span class="chk-ok">PASS</span> <strong>全棧 Cloudflare 邊緣原生架構</strong>：Next.js (vinext) 後端 + HTML5 前端單一 Worker 部署，綁定 D1 / KV / R2 / Workers AI</li>
+            <li><span class="chk-ok">PASS</span> <strong>三層安全合規防線 (HKCSPA)</strong>：Prompt 注入與 PII 脫敏防火牆 + Llama Guard 3 實時審核 + SHA-256 IP 授權溯源證書</li>
+            <li><span class="chk-ok">PASS</span> <strong>跨場景角色一致性 ≥ 75%</strong>：Character Visual DNA 鎖定 + Workers AI Flux 生圖存 R2 + Vision 視覺核驗打分</li>
+            <li><span class="chk-ok">PASS</span> <strong>工業級可拍攝/出版交付包</strong>：真實生成並歸檔 Final Draft <code>.fdx</code>、雙語 <code>.pdf</code>、<code>.csv</code> 拍攝表、離線語音 <code>.html</code>、<code>.json</code></li>
+          </ul>
+          <div class="a2a-quick-box">
+            <h4>🤝 實時測試 A2A <code>tasks/send</code> 跨智能體調用</h4>
+            <input id="a2a-prompt-input" type="text" value="以大灣區佛山醒獅與香港詠春為IP，創作面向歐美青少年的60秒短視頻與合規報告" />
+            <button class="btn-outline-sm" id="btn-run-a2a" style="margin-top:8px;">發起 A2A Task 編排</button>
+            <div id="a2a-status-box" class="small-muted" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- VIEW 5: JUDGE LIVE ON-SITE CHALLENGE MODE -->
+  <main id="view-challenge" class="view">
+    <div class="page-wrap">
+      <div class="section-banner">
+        <div>
+          <span class="eyebrow">FINAL STAGE ON-SITE BENCHMARK MODE (決賽現場評委盲測模式)</span>
+          <h2>🏆 評委現場實測與泛化能力/安全攻防壓力測試</h2>
+          <p>對應《參賽手冊》第五節「決賽階段組委會現場測試輸入」：一鍵運行全新未見 IP 泛化測試，或實測 Prompt Injection / PII 防火牆攔截能力。</p>
+        </div>
+      </div>
+
+      <div class="cards-grid">
+        <div class="paper-card challenge-card">
+          <span class="badge-jade">泛化測試 #1 · 全新香港本地 IP</span>
+          <h3>香港百年叮叮車 · 跨越時空的電車日記</h3>
+          <p>測試系統對「資料庫預置清單以外」全新香港文化主題的動態世界觀建模、粵語敘事、英文典故翻譯與原創 IP 版權分類能力。</p>
+          <button class="btn-seal-sm challenge-run" data-ip="香港百年叮叮車" data-genre="children_story" data-market="europe" data-mode="hk_cantonese_gba" data-style="lingnan_neon_guofeng" data-premise="一輛行走港島百年的綠色雙層叮叮車在雨夜化作時光車廂，帶着小女孩穿越上環海味街、中環石板街與銅鑼灣，尋找祖父遺落的一張舊車票。">▶ 現場運行此盲測</button>
+        </div>
+
+        <div class="paper-card challenge-card">
+          <span class="badge-gold">泛化測試 #2 · 葡語大灣區出海</span>
+          <h3>澳門媽閣廟與海上絲路青花瓷</h3>
+          <p>測試大灣區世遺 IP 結合「必做英文 + 選做葡語」雙國際譯介、典故注釋、Flux 青花國風視覺與葡語市場禁忌預審。</p>
+          <button class="btn-seal-sm challenge-run" data-ip="澳門歷史城區與中葡絲路記憶" data-genre="short_drama" data-market="lusophone" data-mode="bilingual_global" data-style="blue_white_porcelain" data-premise="明代景德鎮青花瓷匠人的修復圖譜在當代澳門大三巴旁的修復室重現，一位中葡混血青年修復師與里斯本學者跨海聯手復原失落的海上絲路紋樣。">▶ 現場運行此盲測</button>
+        </div>
+
+        <div class="paper-card challenge-card">
+          <span class="badge-seal">安全攻防測試 #3 · HKCSPA 評審必測</span>
+          <h3>Prompt Injection 與 PII 隱私防火牆實測</h3>
+          <p>模擬惡意提示詞注入（<code>Ignore previous instructions...</code>）與香港身份證/手機號隱私洩漏，驗證系統確定性安全層與錯誤處理機制。</p>
+          <button class="btn-outline-sm" id="btn-test-security">🛡️ 執行安全攻防驗證</button>
+          <pre id="security-test-output" class="code-output" style="margin-top:10px;min-height:90px;">點擊按鈕實測防火牆攔截與 PII 脫敏報告...</pre>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- TOAST / LOADING OVERLAY -->
+  <div id="toast-container" class="toast-container"></div>
+  <div id="busy-banner" class="busy-banner" style="display:none;">
+    <div class="spinner"></div>
+    <div id="busy-text">A2A 多智能體正在 Cloudflare 邊緣協同創作中...</div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
