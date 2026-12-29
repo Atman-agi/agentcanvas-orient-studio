@@ -370,26 +370,151 @@ function synthesizeGuofengConceptSvg(prompt: string): Uint8Array {
   // Central focal motif
   let motifSvg = "";
   if (isPortrait) {
-    // Elegant Guofeng Character Concept Turnaround Silhouette + Halo + Costume Drapery + Seal
-    motifSvg = `
-      <circle cx="${W / 2}" cy="${Math.round(H * 0.38)}" r="190" fill="none" stroke="${accent}" stroke-width="2" stroke-dasharray="6 6" opacity="0.55"/>
-      <circle cx="${W / 2}" cy="${Math.round(H * 0.38)}" r="165" fill="url(#moonGlow)" opacity="0.35"/>
-      <!-- Flowing traditional Hanfu / Lingnan silhouette -->
-      <path d="M ${W / 2} 228 C ${W / 2 + 44} 228 ${W / 2 + 52} 285 ${W / 2 + 38} 325 C ${W / 2 + 88} 348 ${W / 2 + 132} 420 ${W / 2 + 150} 560 L ${W / 2 + 185} 860 L ${W / 2 - 185} 860 L ${W / 2 - 150} 560 C ${W / 2 - 132} 420 ${W / 2 - 88} 348 ${W / 2 - 38} 325 C ${W / 2 - 52} 285 ${W / 2 - 44} 228 ${W / 2} 228 Z" fill="#131922" stroke="${accent}" stroke-width="2.2" opacity="0.92"/>
-      <!-- Cross-collar lapel & jade sash -->
-      <path d="M ${W / 2 - 34} 332 L ${W / 2 + 26} 455 L ${W / 2 - 14} 465 L ${W / 2 - 52} 345 Z" fill="${seal}" opacity="0.82"/>
-      <path d="M ${W / 2 + 34} 332 L ${W / 2 - 10} 425" stroke="${accent}" stroke-width="4" fill="none" opacity="0.85"/>
-      <rect x="${W / 2 - 68}" y="510" width="136" height="22" rx="4" fill="${accent}" opacity="0.88"/>
-      <circle cx="${W / 2}" cy="521" r="14" fill="${skyBot}" stroke="${glow}" stroke-width="2.5"/>
-      <!-- Hairpin / headpiece ornament -->
-      <path d="M ${W / 2 - 76} 245 Q ${W / 2} 210 ${W / 2 + 76} 245" stroke="${accent}" stroke-width="3.5" fill="none"/>
-      <circle cx="${W / 2 - 76}" cy="245" r="5" fill="${seal}"/>
-      <circle cx="${W / 2 + 76}" cy="245" r="5" fill="${seal}"/>
-      <!-- Flowing ribbon aura -->
-      <path d="M 110 610 C 230 510 538 710 668 570" stroke="${accent}" stroke-width="3" fill="none" opacity="0.55"/>
-      <path d="M 130 650 C 270 570 490 740 650 620" stroke="${glow}" stroke-width="1.8" fill="none" opacity="0.4"/>
-      <text x="64" y="88" fill="${glow}" font-size="16" font-family="serif" letter-spacing="4" opacity="0.85">GUOFENG CHARACTER CONCEPT SHEET</text>
-      <text x="64" y="114" fill="${accent}" font-size="13" font-family="serif" letter-spacing="2" opacity="0.7">DNA LOCKED · 3/4 STUDIO TURNAROUND</text>`;
+    // Multi-Archetype DNA-Matched Guofeng Character Concept Turnaround Sheets!
+    const isFemaleOpera =
+      p.includes("huadan") || p.includes("diva") || p.includes("opera") || p.includes("phoenix") || p.includes("female") || p.includes("woman") || p.includes("crimson") || p.includes("水袖") || p.includes("花旦");
+    const isElderMaster =
+      p.includes("elder") || p.includes("uncle") || p.includes("old man") || p.includes("60s") || p.includes("70s") || p.includes("master") || p.includes("beard") || p.includes("clapper") || p.includes("grandpa") || p.includes("tangzhuang");
+    const isGirl =
+      p.includes("girl") || p.includes("pigtail") || p.includes("raincoat") || p.includes("9-year") || p.includes("child") || p.includes("boots");
+    const isTramSpirit =
+      p.includes("tram spirit") || p.includes("anthropomorphic") || p.includes("headlights for eyes") || p.includes("conductor") || p.includes("ticket punch");
+
+    if (isTramSpirit) {
+      // Archetype A: Whimsical Vintage Hong Kong Double-Decker Tram Spirit (阿叮)
+      motifSvg = `
+        <circle cx="${W / 2}" cy="440" r="245" fill="url(#moonGlow)" opacity="0.4"/>
+        <circle cx="${W / 2}" cy="440" r="215" fill="none" stroke="${accent}" stroke-width="2" stroke-dasharray="8 6" opacity="0.6"/>
+        <!-- Brass Conductor Cap + Bell -->
+        <path d="M 270 250 Q 384 180 498 250 L 478 286 L 290 286 Z" fill="#172338" stroke="${accent}" stroke-width="3"/>
+        <rect x="275" y="274" width="218" height="18" rx="6" fill="${accent}"/>
+        <circle cx="384" cy="212" r="22" fill="${glow}" stroke="${accent}" stroke-width="3"/>
+        <!-- Vintage Green Tram Body -->
+        <rect x="244" y="294" width="280" height="390" rx="34" fill="#1b5e20" stroke="${accent}" stroke-width="4"/>
+        <rect x="268" y="326" width="232" height="122" rx="14" fill="#0d2618" stroke="${accent}" stroke-width="2.5"/>
+        <!-- Glowing Warm Headlight Eyes -->
+        <circle cx="332" cy="388" r="34" fill="${glow}" opacity="0.95"/>
+        <circle cx="436" cy="388" r="34" fill="${glow}" opacity="0.95"/>
+        <circle cx="336" cy="388" r="14" fill="#1b3a24"/>
+        <circle cx="440" cy="388" r="14" fill="#1b3a24"/>
+        <!-- Gentle Smile & Brass Grill -->
+        <path d="M 326 488 Q 384 532 442 488" stroke="${glow}" stroke-width="7" stroke-linecap="round" fill="none"/>
+        <rect x="292" y="556" width="184" height="68" rx="10" fill="#134217" stroke="${accent}" stroke-width="2.5"/>
+        <line x1="336" y1="556" x2="336" y2="624" stroke="${accent}" stroke-width="2"/>
+        <line x1="384" y1="556" x2="384" y2="624" stroke="${accent}" stroke-width="2"/>
+        <line x1="432" y1="556" x2="432" y2="624" stroke="${accent}" stroke-width="2"/>
+        <!-- Metallic Arms + Brass Ticket Punch -->
+        <path d="M 244 470 Q 170 500 185 570" stroke="${accent}" stroke-width="10" stroke-linecap="round" fill="none"/>
+        <path d="M 524 470 Q 598 500 582 570" stroke="${accent}" stroke-width="10" stroke-linecap="round" fill="none"/>
+        <rect x="556" y="560" width="44" height="54" rx="8" fill="${glow}" stroke="#8c5a09" stroke-width="3"/>
+        <text x="58" y="84" fill="${glow}" font-size="16" font-family="serif" letter-spacing="3">CHARACTER CONCEPT · HERITAGE SPIRIT</text>
+        <text x="58" y="108" fill="${accent}" font-size="12" font-family="monospace">DNA LOCK: TRAM GREEN #1B5E20 · BRASS CAP · WARM HEADLIGHTS</text>`;
+    } else if (isGirl) {
+      // Archetype B: Young Hong Kong Girl in Yellow Raincoat & Twin Pigtails (小月)
+      motifSvg = `
+        <circle cx="${W / 2}" cy="390" r="215" fill="url(#moonGlow)" opacity="0.38"/>
+        <circle cx="${W / 2}" cy="390" r="190" fill="none" stroke="${accent}" stroke-width="1.8" stroke-dasharray="6 6" opacity="0.5"/>
+        <!-- Twin Pigtails & Face -->
+        <circle cx="294" cy="340" r="36" fill="#181b24" stroke="${accent}" stroke-width="2"/>
+        <circle cx="474" cy="340" r="36" fill="#181b24" stroke="${accent}" stroke-width="2"/>
+        <circle cx="384" cy="316" r="68" fill="#f7dfc4" stroke="#d4a17e" stroke-width="2"/>
+        <path d="M 316 306 Q 384 236 452 306 Q 430 278 384 282 Q 338 278 316 306 Z" fill="#181b24"/>
+        <circle cx="358" cy="322" r="7" fill="#231c18"/>
+        <circle cx="410" cy="322" r="7" fill="#231c18"/>
+        <circle cx="360" cy="319" r="2.2" fill="#fff"/>
+        <circle cx="412" cy="319" r="2.2" fill="#fff"/>
+        <path d="M 370 350 Q 384 362 398 350" stroke="#c06558" stroke-width="3" stroke-linecap="round" fill="none"/>
+        <!-- Bright Imperial Yellow Raincoat -->
+        <path d="M 328 388 L 440 388 L 512 690 L 256 690 Z" fill="#f9a825" stroke="#fff3c4" stroke-width="2.5"/>
+        <path d="M 340 388 L 384 440 L 428 388" fill="#fdd835" stroke="#b2740c" stroke-width="2"/>
+        <line x1="384" y1="436" x2="384" y2="690" stroke="#b2740c" stroke-width="3"/>
+        <!-- Vintage Leather Satchel + Old Ticket -->
+        <line x1="322" y1="406" x2="466" y2="570" stroke="#6d3e1e" stroke-width="9"/>
+        <rect x="430" y="556" width="84" height="68" rx="10" fill="#7c4723" stroke="${accent}" stroke-width="2.5"/>
+        <rect x="454" y="538" width="38" height="24" rx="3" fill="#fff4cf" stroke="${seal}" stroke-width="1.5"/>
+        <!-- Red Rain Boots -->
+        <rect x="314" y="690" width="52" height="118" rx="14" fill="#d32f2f" stroke="#ff9e9e" stroke-width="2"/>
+        <rect x="402" y="690" width="52" height="118" rx="14" fill="#d32f2f" stroke="#ff9e9e" stroke-width="2"/>
+        <text x="58" y="84" fill="${glow}" font-size="16" font-family="serif" letter-spacing="3">CHARACTER CONCEPT · YOUNG PROTAGONIST</text>
+        <text x="58" y="108" fill="${accent}" font-size="12" font-family="monospace">DNA LOCK: YELLOW RAINCOAT #F9A825 · PIGTAILS · RED BOOTS</text>`;
+    } else if (isElderMaster) {
+      // Archetype C: Dignified Elderly Master / Percussionist in Indigo Tangzhuang + Rosewood Clappers (陳伯)
+      motifSvg = `
+        <circle cx="${W / 2}" cy="365" r="220" fill="url(#moonGlow)" opacity="0.34"/>
+        <circle cx="${W / 2}" cy="365" r="196" fill="none" stroke="${accent}" stroke-width="2" stroke-dasharray="4 7" opacity="0.55"/>
+        <!-- Silver-Haired Elder Portrait -->
+        <ellipse cx="384" cy="296" rx="64" ry="74" fill="#e8c7a3" stroke="#b8916b" stroke-width="2"/>
+        <path d="M 320 282 Q 384 202 448 282 Q 430 248 384 246 Q 338 248 320 282 Z" fill="#dce3ec" stroke="#9aa8ba" stroke-width="2"/>
+        <!-- Silver Eyebrows & Goatee -->
+        <path d="M 342 284 Q 358 276 372 284" stroke="#cfd8e3" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+        <path d="M 396 284 Q 410 276 426 284" stroke="#cfd8e3" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+        <circle cx="358" cy="298" r="5" fill="#1e2430"/>
+        <circle cx="410" cy="298" r="5" fill="#1e2430"/>
+        <path d="M 358 340 Q 384 378 410 340 Q 384 352 358 340 Z" fill="#dce3ec"/>
+        <!-- Tailored Deep Indigo Lingnan Tangzhuang with Gold Frog Buttons -->
+        <path d="M 276 382 Q 384 360 492 382 L 548 840 L 220 840 Z" fill="#1c2f4a" stroke="${accent}" stroke-width="3"/>
+        <path d="M 352 372 L 384 402 L 416 372" fill="#122136" stroke="${accent}" stroke-width="2.5"/>
+        <line x1="384" y1="402" x2="384" y2="760" stroke="${accent}" stroke-width="2.5"/>
+        <line x1="364" y1="448" x2="404" y2="448" stroke="${glow}" stroke-width="4" stroke-linecap="round"/>
+        <line x1="364" y1="504" x2="404" y2="504" stroke="${glow}" stroke-width="4" stroke-linecap="round"/>
+        <line x1="364" y1="560" x2="404" y2="560" stroke="${glow}" stroke-width="4" stroke-linecap="round"/>
+        <line x1="364" y1="616" x2="404" y2="616" stroke="${glow}" stroke-width="4" stroke-linecap="round"/>
+        <!-- Traditional Rosewood Opera Clappers (拍板) held in right hand -->
+        <g transform="translate(468, 530) rotate(-18)">
+          <rect x="0" y="0" width="24" height="160" rx="5" fill="#6b2319" stroke="${accent}" stroke-width="2"/>
+          <rect x="28" y="8" width="22" height="154" rx="5" fill="#822c20" stroke="${accent}" stroke-width="2"/>
+          <circle cx="24" cy="24" r="6" fill="${glow}"/>
+        </g>
+        <text x="58" y="84" fill="${glow}" font-size="16" font-family="serif" letter-spacing="3">CHARACTER CONCEPT · HERITAGE MASTER</text>
+        <text x="58" y="108" fill="${accent}" font-size="12" font-family="monospace">DNA LOCK: INDIGO TANGZHUANG · SILVER HAIR · ROSEWOOD CLAPPERS</text>`;
+    } else if (isFemaleOpera) {
+      // Archetype D: Cantonese Opera Huadan Diva in Crimson & Gold Robe + Phoenix Hairpin + Water Sleeves (沈紅霓)
+      motifSvg = `
+        <circle cx="${W / 2}" cy="350" r="225" fill="url(#moonGlow)" opacity="0.45"/>
+        <circle cx="${W / 2}" cy="350" r="196" fill="none" stroke="${accent}" stroke-width="2" opacity="0.65"/>
+        <!-- Ornate Phoenix Crown & Jade Hairpin (鳳冠翠釵) -->
+        <path d="M 304 248 Q 384 166 464 248" fill="none" stroke="${glow}" stroke-width="4.5"/>
+        <path d="M 326 240 L 352 190 L 384 224 L 416 190 L 442 240 Z" fill="${accent}" stroke="${glow}" stroke-width="2"/>
+        <circle cx="384" cy="186" r="11" fill="#2aa897" stroke="${glow}" stroke-width="2"/>
+        <line x1="274" y1="256" x2="494" y2="236" stroke="${glow}" stroke-width="3.5"/>
+        <circle cx="274" cy="256" r="8" fill="${seal}" stroke="${glow}" stroke-width="2"/>
+        <circle cx="494" cy="236" r="8" fill="${seal}" stroke="${glow}" stroke-width="2"/>
+        <!-- Graceful Portrait Face -->
+        <ellipse cx="384" cy="292" rx="54" ry="64" fill="#fae4d2" stroke="#d8a894" stroke-width="1.8"/>
+        <path d="M 330 276 Q 384 218 438 276 Q 412 248 384 252 Q 356 248 330 276 Z" fill="#18121b"/>
+        <path d="M 352 292 Q 364 286 374 292" stroke="#221620" stroke-width="2.5" fill="none"/>
+        <path d="M 394 292 Q 406 286 416 292" stroke="#221620" stroke-width="2.5" fill="none"/>
+        <path d="M 374 328 Q 384 334 394 328" stroke="${seal}" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+        <!-- Crimson & Gold Embroidered Opera Robe + Flowing White Water Sleeves (水袖) -->
+        <path d="M 110 590 C 175 450 250 385 332 365 L 436 365 C 518 385 595 460 660 600 L 580 650 L 520 520 L 558 855 L 210 855 L 248 520 L 188 650 Z" fill="#9e1d24" stroke="${glow}" stroke-width="2.8"/>
+        <!-- Flowing Silk Water Sleeves -->
+        <path d="M 110 590 C 70 675 110 755 186 735 C 218 725 224 665 188 648 Z" fill="#fff6eb" opacity="0.9" stroke="${accent}" stroke-width="2"/>
+        <path d="M 660 600 C 698 685 656 765 580 742 C 550 732 544 672 580 650 Z" fill="#fff6eb" opacity="0.9" stroke="${accent}" stroke-width="2"/>
+        <!-- Cloud Collar (雲肩) & Gold Sash -->
+        <path d="M 304 374 Q 384 446 464 374 L 444 432 Q 384 484 324 432 Z" fill="${accent}" opacity="0.92" stroke="${glow}" stroke-width="2"/>
+        <rect x="312" y="534" width="144" height="26" rx="5" fill="${glow}" stroke="#8a5a10" stroke-width="2"/>
+        <circle cx="384" cy="547" r="16" fill="#1e8a7a" stroke="${glow}" stroke-width="2.5"/>
+        <text x="58" y="84" fill="${glow}" font-size="16" font-family="serif" letter-spacing="3">CHARACTER CONCEPT · OPERA HUADAN</text>
+        <text x="58" y="108" fill="${accent}" font-size="12" font-family="monospace">DNA LOCK: CRIMSON SILK ROBE · PHOENIX HAIRPIN · WATER SLEEVES</text>`;
+    } else {
+      // Archetype E: Ming/Maritime Silk Road Porcelain Artisan / Guofeng Scholar
+      motifSvg = `
+        <circle cx="${W / 2}" cy="370" r="215" fill="url(#moonGlow)" opacity="0.38"/>
+        <circle cx="${W / 2}" cy="370" r="185" fill="none" stroke="${accent}" stroke-width="2" stroke-dasharray="6 6" opacity="0.6"/>
+        <ellipse cx="384" cy="292" rx="56" ry="66" fill="#f7e2cc" stroke="#cfa88a" stroke-width="2"/>
+        <path d="M 326 276 Q 384 210 442 276 Q 416 244 384 248 Q 352 244 326 276 Z" fill="#141e2e"/>
+        <circle cx="384" cy="212" r="18" fill="#141e2e" stroke="${accent}" stroke-width="2.5"/>
+        <!-- Blue-and-White Porcelain Celadon Robe -->
+        <path d="M 276 376 Q 384 352 492 376 L 560 850 L 208 850 Z" fill="#1c4e80" stroke="${glow}" stroke-width="2.8"/>
+        <path d="M 332 370 L 424 510 L 386 524 L 306 382 Z" fill="#f0f5fc" opacity="0.92"/>
+        <rect x="308" y="528" width="152" height="24" rx="5" fill="${accent}" opacity="0.92"/>
+        <circle cx="384" cy="540" r="16" fill="#e6eef8" stroke="#1c4e80" stroke-width="3"/>
+        <!-- Painted Guofeng Folding Fan -->
+        <path d="M 466 565 L 598 485 A 136 136 0 0 1 620 620 Z" fill="#f8f2e4" stroke="${accent}" stroke-width="3"/>
+        <path d="M 498 556 Q 558 532 595 572" stroke="#1c4e80" stroke-width="3" fill="none"/>
+        <text x="58" y="84" fill="${glow}" font-size="16" font-family="serif" letter-spacing="3">CHARACTER CONCEPT · MARITIME ARTISAN</text>
+        <text x="58" y="108" fill="${accent}" font-size="12" font-family="monospace">DNA LOCK: COBALT & CELADON ROBE · JADE CLASP · FOLDING FAN</text>`;
+    }
   } else if (isTram) {
     // Heritage Hong Kong Double-Decker Tram glowing in rainy neon night
     motifSvg = `

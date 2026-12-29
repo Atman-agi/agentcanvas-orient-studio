@@ -595,9 +595,17 @@ function renderWorkspace() {
   $("#kpi-safety-sub").textContent = comp ? `Guard: ${comp.llama_guard_safe ? "SAFE" : "ALERT"} · ${comp.overall_risk_level}` : "安全预审就绪";
   setRing("ring-safety", safeScore);
 
-  $("#kpi-license").textContent = (comp?.ip_classification || p.worldview_snapshot?.ip_license_type || "public_domain").toUpperCase();
+  const rawLic = comp?.ip_classification || p.worldview_snapshot?.ip_license_type || "public_domain";
+  const licMap =
+    state.lang === "en"
+      ? { public_domain: "Public Domain", licensed: "Licensed IP", original: "Original IP" }
+      : { public_domain: "公有领域", licensed: "商业授权 IP", original: "原创 IP" };
+  $("#kpi-license").textContent = licMap[rawLic] || rawLic;
   $("#kpi-license-sub").textContent = comp ? `SHA256: ${comp.provenance_sha256.slice(0, 12)}...` : "HK Cap.528 Provenance";
   setRing("ring-license", 96);
+
+  // Scroll active sidebar project card cleanly into view
+  $(`.project-item[data-id="${p.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 
   $("#tab-shot-count").textContent = String(epShots.length);
   $("#dag-status-badge").textContent = `✓ 已完成 · ${(ws.traces || []).length} 次智能体协作`;
@@ -770,11 +778,11 @@ function renderStoryboardTab(ws, ep, shots) {
 
         <div class="shot-editor" id="editor-${esc(s.id)}">
           <div class="form-row">
-            <div><label>景别</label><input class="ed-size" value="${esc(s.shot_size)}" /></div>
-            <div><label>运镜</label><input class="ed-move" value="${esc(s.camera_movement)}" /></div>
+            <div class="ed-field"><label>景别</label><input class="ed-size" value="${esc(s.shot_size)}" /></div>
+            <div class="ed-field"><label>运镜</label><input class="ed-move" value="${esc(s.camera_movement)}" /></div>
           </div>
-          <div><label>光影与氛围</label><input class="ed-light" value="${esc(s.lighting_mood)}" /></div>
-          <div><label>国风视觉英文提示词 (Prompt)</label><textarea class="ed-prompt" rows="2">${esc(s.visual_prompt_en)}</textarea></div>
+          <div class="ed-field"><label>光影与氛围</label><input class="ed-light" value="${esc(s.lighting_mood)}" /></div>
+          <div class="ed-field"><label>国风视觉英文提示词 (Prompt)</label><textarea class="ed-prompt" rows="3">${esc(s.visual_prompt_en)}</textarea></div>
           <div class="btn-row" style="margin-top:4px;">
             <button class="btn-seal-sm save-shot-btn" data-shot-id="${esc(s.id)}" data-rerender="1">💾 保存并重绘此镜</button>
             <button class="btn-outline-sm save-shot-btn" data-shot-id="${esc(s.id)}" data-rerender="0">仅保存参数</button>
@@ -1536,6 +1544,8 @@ async function runAnimaticPlay(recordWebm = false) {
   };
 
   if (recordWebm) toast("🎥 正在实时录制 720p 国风有声预告片 (.WebM)，播完后自动下载！");
+  const playBtn = $("#btn-animatic-play");
+  if (playBtn) playBtn.textContent = recordWebm ? "● 录制播放中..." : "⏸ 播放中 (点击重播)";
 
   try {
     await window.OrientAnimatic.play({
@@ -1550,10 +1560,12 @@ async function runAnimaticPlay(recordWebm = false) {
         $("#animatic-time").textContent = `${fmtTime(elapsed)} / ${fmtTime(total)}`;
       },
       onFinished: (wasRecorded) => {
+        if (playBtn) playBtn.textContent = "▶ 播放预告片";
         toast(wasRecorded ? "✅ 720p 国风有声预告片 (.WebM) 已录制导出成功！" : "🎬 动态分镜预告片播放完毕");
       },
     });
   } catch (err) {
+    if (playBtn) playBtn.textContent = "▶ 播放预告片";
     toast(`预告片播放失败：${err.message}`, true);
   }
 }
@@ -1856,6 +1868,7 @@ function applyLanguage() {
   });
   $$(".lang-opt").forEach((b) => b.classList.toggle("active", b.dataset.langChoice === state.lang));
   updateStatusPill();
+  if (state.activeWorkspace) renderWorkspace();
 }
 
 // ============================================================================
@@ -1974,6 +1987,8 @@ function wireEvents() {
   $("#btn-animatic-webm")?.addEventListener("click", () => runAnimaticPlay(true));
   $("#btn-animatic-close")?.addEventListener("click", () => {
     window.OrientAnimatic?.stop();
+    const playBtn = $("#btn-animatic-play");
+    if (playBtn) playBtn.textContent = "▶ 播放预告片";
     $("#animatic-modal").classList.remove("open");
   });
   $("#btn-run-commercial")?.addEventListener("click", runCommercialValuation);

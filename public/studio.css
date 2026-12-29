@@ -217,8 +217,11 @@ body {
   border: 1px solid var(--border); border-radius: 12px;
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px;
 }
-@media (max-width: 1180px) {
-  .a2a-graph { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
+@media (max-width: 1200px) {
+  .a2a-graph { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .a2a-graph { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .graph-arrow { display: none; }
 .agent-node {
@@ -283,10 +286,11 @@ body {
 .pillar span { font-size: 12px; color: var(--ink-soft); }
 
 /* WORKSPACE TABS */
-.ws-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
+.ws-tabs { display: flex; gap: 5px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
 .ws-tab {
   background: var(--paper); color: var(--ink-soft); border: 1px solid var(--border);
-  padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.14s;
+  padding: 7px 11px; border-radius: 9px; font-size: 12.2px; font-weight: 600; cursor: pointer;
+  white-space: nowrap; transition: all 0.14s;
 }
 .ws-tab:hover { border-color: var(--gold); color: var(--ink); }
 .ws-tab.active { background: var(--harbour); color: #fff8ea; border-color: var(--harbour); }
@@ -421,9 +425,9 @@ body {
 .taboo-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
 .taboo-table th, .taboo-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .taboo-table th { background: var(--paper-soft); font-weight: 700; }
-.status-pass { background: var(--jade-soft); color: var(--jade); padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
-.status-advisory { background: #fff4da; color: #9c660e; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
-.status-review { background: #fde8e7; color: var(--seal); padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+.status-pass { background: var(--jade-soft); color: var(--jade); padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+.status-advisory { background: #fff4da; color: #9c660e; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+.status-review { background: #fde8e7; color: var(--seal); padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
 
 /* CARDS GRID & SECTIONS */
 .section-banner { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -618,12 +622,15 @@ body {
   font-family: var(--mono); font-size: 10.5px; display: flex; justify-content: space-between;
 }
 .shot-editor {
-  margin-top: 8px; padding: 10px; background: var(--paper-soft); border: 1px solid var(--border);
-  border-radius: 9px; display: none; flex-direction: column; gap: 7px;
+  margin-top: 8px; padding: 11px 12px; background: var(--paper-soft); border: 1px solid var(--border);
+  border-radius: 9px; display: none; flex-direction: column; gap: 8px;
 }
 .shot-editor.open { display: flex; }
-.shot-editor label { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
-.shot-editor input, .shot-editor textarea { font-size: 12px !important; padding: 6px 8px !important; }
+.shot-editor .ed-field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.shot-editor .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shot-editor label { font-size: 11px; font-weight: 600; color: var(--ink-soft); display: block; }
+.shot-editor input, .shot-editor textarea { width: 100% !important; box-sizing: border-box; font-size: 12px !important; padding: 7px 9px !important; }
+.chip-mini { white-space: nowrap; flex-shrink: 0; }
 
 /* COMMERCIAL & ESG INTELLIGENCE CARDS */
 .roi-banner {
@@ -643,10 +650,10 @@ body {
 
 /* CHARACTER PORTRAIT IN WORLDVIEW BIBLE */
 .char-portrait-wrap {
-  aspect-ratio: 4/3; background: linear-gradient(135deg, #162132, #23334b); border-radius: 10px;
+  aspect-ratio: 4/5; max-height: 360px; background: linear-gradient(135deg, #162132, #23334b); border-radius: 10px;
   overflow: hidden; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; color: #d8ccb3;
 }
-.char-portrait-wrap img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+.char-portrait-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: top center; cursor: zoom-in; }
 
 /* CINEMA ANIMATIC THEATER MODAL */
 .animatic-theater {

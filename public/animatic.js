@@ -73,10 +73,16 @@ window.OrientAnimatic = (function () {
 
   function wrapCanvasText(ctx, text, maxWidth) {
     const chars = Array.from(String(text || ""));
+    const noStartPunct = new Set(["。", "！", "？", "，", "、", "；", "：", "』", "」", "”", "’", "）", "】", ".", ",", "!", "?"]);
     const lines = [];
     let cur = "";
-    for (const ch of chars) {
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
       if (ctx.measureText(cur + ch).width > maxWidth && cur.length > 0) {
+        if (noStartPunct.has(ch)) {
+          cur += ch;
+          continue;
+        }
         lines.push(cur);
         cur = ch;
       } else {
