@@ -195,7 +195,8 @@ async function bootstrap() {
 
     const d1 = health.bindings?.d1 || {};
     const dsOn = health.bindings?.llm_primary?.configured;
-    $("#edge-status-text").textContent = `${dsOn ? "DeepSeek + " : ""}D1(${d1.worldviews} IP / ${d1.cultural_kb} KB) · KV · R2 · AI`;
+    const qwenOn = health.bindings?.voice_audio?.configured;
+    $("#edge-status-text").textContent = `${dsOn ? "DeepSeek · " : ""}${qwenOn ? "Qwen3.1語音 · " : ""}D1(${d1.worldviews}IP/${d1.cultural_kb}KB) · R2`;
 
     state.worldviews = wvRes.worldviews || [];
     state.kbEntries = kbRes.entries || [];
@@ -519,7 +520,14 @@ function renderTranslationsTab(ws, ep) {
           <h3>${esc(active.translated_title)}</h3>
           <span class="small-muted">目標市場：${esc(MARKET_LABELS[active.target_market] || active.target_market)}</span>
         </div>
-        <button class="btn-sm" id="btn-speak-trans">🔊 語音朗讀此譯本</button>
+        <button class="btn-sm btn-audio-qwen" id="btn-speak-trans">🎙️ Qwen 3.1 雲端朗讀譯本</button>
+      </div>
+      <div id="trans-audio-bar" class="studio-audio-bar" style="display:none;margin-bottom:12px;">
+        <div class="audio-bar-meta">
+          <span id="trans-audio-label">🎙️ Qwen-Audio 3.1 Translation Audio</span>
+          <a id="trans-audio-dl" class="audio-dl-link" href="#" download>⬇ 下載 .WAV</a>
+        </div>
+        <audio id="trans-audio-player" controls style="width:100%;height:34px;"></audio>
       </div>
       <div class="trans-script-rich">${formatScriptHtml(active.translated_script)}</div>
     </div>
@@ -550,7 +558,10 @@ function renderTranslationsTab(ws, ep) {
       </div>
     </div>`;
 
-  $("#btn-speak-trans")?.addEventListener("click", () => speakText(active.translated_script, speakCode));
+  $("#btn-speak-trans")?.addEventListener("click", () => {
+    const qLang = active.target_lang === "pt" ? "pt" : active.target_lang === "yue_hk" ? "yue_hk" : "en";
+    synthesizeAndPlayQwenAudio(qLang, active.translated_script.slice(0, 320), "trans");
+  });
 }
 
 function renderComplianceTab(ws, ep) {
@@ -742,6 +753,12 @@ function updateMcpPayloadTemplate() {
       guofeng_visual_studio: { project_id: pid },
       cultural_translator: { project_id: pid, target_lang: "pt", target_market: "lusophone" },
       compliance_ip_auditor: { project_id: pid, target_market: "europe" },
+      cultural_voice_narrator: {
+        project_id: pid,
+        lang: "yue_hk",
+        voice: "longanqian_v3.1",
+        text: "雨夜嘅油麻地戲院後台，百年紅船殘譜再次響起，承載住香港同大灣區嘅梨園記憶。",
+      },
     };
     payload = {
       jsonrpc: "2.0",
@@ -882,7 +899,190 @@ function speakText(text, lang) {
   u.lang = lang;
   u.rate = 0.96;
   window.speechSynthesis.speak(u);
-  toast(`🔊 開始播放語音試聽 (${lang})`);
+  toast(`🔊 切換瀏覽器兜底朗讀 (${lang})`);
+}
+
+// ============================================================================
+// QWEN-AUDIO 3.1 REALTIME FLASH — CLOUD NEURAL VOICEOVER -> R2 WAV
+// ============================================================================
+async function synthesizeAndPlayQwenAudio(lang, customText = null, targetBar = "script") {
+  const ws = state.activeWorkspace;
+  const ep = getActiveEpisode();
+  if (!ws || !ep) return;
+  const voice = $("#voice-select")?.value || "longanqian_v3.1";
+  const langLabel = { yue_hk: "香港粵語", zh: "標準國語", en: "English", pt: "Português" }[lang] || lang;
+
+  setBusy(true, `正在調用 Qwen-Audio 3.1 (qwen-audio-3.1-realtime-flash) 合成${langLabel}神經語音並寫入 R2...`);
+  try {
+    const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
+      method: "POST",
+      body: JSON.stringify({ episode_id: ep.id, lang, voice, text: customText }),
+    });
+    const bar = $(targetBar === "trans" ? "#trans-audio-bar" : "#studio-audio-bar");
+    const player = $(targetBar === "trans" ? "#trans-audio-player" : "#studio-audio-player");
+    const label = $(targetBar === "trans" ? "#trans-audio-label" : "#studio-audio-label");
+    const dl = $(targetBar === "trans" ? "#trans-audio-dl" : "#studio-audio-dl");
+
+    if (bar && player && label && dl) {
+      bar.style.display = "block";
+      label.textContent = `🎙️ ${res.model_used} · ${langLabel} (${res.voice}) · ${res.duration_sec}s ${res.cached ? "⚡R2緩存" : "✓新合成入R2"}`;
+      dl.href = res.audio_url;
+      dl.download = `AgentCanvas_${lang}_${res.voice}.wav`;
+      player.src = res.audio_url;
+      player.play().catch(() => {});
+    }
+    toast(`🎙️ Qwen-Audio 3.1 ${langLabel}配音已就緒（${res.duration_sec}s，已持久化至 R2）！`);
+  } catch (err) {
+    toast(`雲端配音切換至瀏覽器兜底：${err.message}`, true);
+    const webLang = { yue_hk: "zh-HK", zh: "zh-CN", en: "en-US", pt: "pt-PT" }[lang] || "zh-HK";
+    speakText(customText || ep.script_markdown, webLang);
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ============================================================================
+// QWEN-AUDIO 3.1 LIVE — FULL-DUPLEX REAL-TIME VOICE CULTURAL DIRECTOR
+// ============================================================================
+const liveVoice = {
+  ws: null,
+  micStream: null,
+  inCtx: null,
+  outCtx: null,
+  processor: null,
+  nextPlayTime: 0,
+  lastAiText: "",
+};
+
+function float32ToPcm16Base64(float32, inputRate, targetRate = 16000) {
+  const ratio = inputRate / targetRate;
+  const outLen = Math.floor(float32.length / ratio);
+  const pcm = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const s = Math.max(-1, Math.min(1, float32[Math.floor(i * ratio)] || 0));
+    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  const bytes = new Uint8Array(pcm.buffer);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function playPcm24Chunk(base64) {
+  if (!liveVoice.outCtx) {
+    liveVoice.outCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    liveVoice.nextPlayTime = liveVoice.outCtx.currentTime;
+  }
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const view = new DataView(bytes.buffer);
+  const samples = bytes.byteLength / 2;
+  const audioBuf = liveVoice.outCtx.createBuffer(1, samples, 24000);
+  const ch = audioBuf.getChannelData(0);
+  for (let i = 0; i < samples; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
+
+  const src = liveVoice.outCtx.createBufferSource();
+  src.buffer = audioBuf;
+  src.connect(liveVoice.outCtx.destination);
+  const startAt = Math.max(liveVoice.outCtx.currentTime, liveVoice.nextPlayTime);
+  src.start(startAt);
+  liveVoice.nextPlayTime = startAt + audioBuf.duration;
+}
+
+function appendLiveTranscript(role, text) {
+  const box = $("#live-transcript-box");
+  if (!box || !text) return;
+  box.style.display = "block";
+  const div = document.createElement("div");
+  div.className = role === "user" ? "live-line-user" : "live-line-ai";
+  div.textContent = (role === "user" ? "🧑 你說：" : "🎬 語音導演：") + text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  if (role === "ai") {
+    liveVoice.lastAiText = text;
+    $("#btn-apply-live-idea").style.display = "block";
+  }
+}
+
+async function startLiveVoiceDirector() {
+  if (liveVoice.ws) return;
+  const pid = state.activeWorkspace?.project?.id || "";
+  const lang = $("#live-lang-select")?.value || "yue_hk";
+  const voice = $("#voice-select")?.value || "longanqian_v3.1";
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const wsUrl = `${proto}//${location.host}/api/voice-live?project_id=${encodeURIComponent(pid)}&lang=${encodeURIComponent(lang)}&voice=${encodeURIComponent(voice)}`;
+
+  try {
+    liveVoice.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (err) {
+    toast(`請授權瀏覽器麥克風權限以使用實時語音導演：${err.message}`, true);
+    return;
+  }
+
+  $("#live-voice-status").textContent = "連線中...";
+  const ws = new WebSocket(wsUrl);
+  liveVoice.ws = ws;
+  liveVoice.lastAiText = "";
+  $("#live-transcript-box").innerHTML = "";
+  $("#live-transcript-box").style.display = "block";
+  $("#btn-live-connect").style.display = "none";
+  $("#btn-live-disconnect").style.display = "inline-block";
+
+  ws.onopen = () => {
+    $("#live-voice-status").textContent = "🟢 Live 通話中";
+    toast("📞 已連線 Qwen-Audio-3.1-Live 實時語音導演，請直接對著麥克風說話！");
+    liveVoice.inCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const source = liveVoice.inCtx.createMediaStreamSource(liveVoice.micStream);
+    const proc = liveVoice.inCtx.createScriptProcessor(4096, 1, 1);
+    liveVoice.processor = proc;
+    proc.onaudioprocess = (e) => {
+      if (!liveVoice.ws || liveVoice.ws.readyState !== WebSocket.OPEN) return;
+      const b64 = float32ToPcm16Base64(e.inputBuffer.getChannelData(0), liveVoice.inCtx.sampleRate, 16000);
+      liveVoice.ws.send(JSON.stringify({ type: "audio_chunk", audio: b64 }));
+    };
+    source.connect(proc);
+    proc.connect(liveVoice.inCtx.destination);
+  };
+
+  ws.onmessage = (e) => {
+    try {
+      const ev = JSON.parse(e.data);
+      const t = String(ev.type || "");
+      if (t === "session.input_transcript.delta" && ev.delta) {
+        appendLiveTranscript("user", ev.delta);
+      } else if ((t === "session.output_transcript.delta" || t === "response.audio_transcript.delta") && ev.delta) {
+        appendLiveTranscript("ai", ev.delta);
+      } else if ((t === "session.output_audio.delta" || t === "response.audio.delta") && ev.delta) {
+        playPcm24Chunk(ev.delta);
+      } else if (t === "error") {
+        toast(`語音導演提示：${ev.error?.message || "連線波動"}`, true);
+      }
+    } catch {}
+  };
+
+  ws.onclose = () => stopLiveVoiceDirector(false);
+  ws.onerror = () => {
+    toast("實時語音連線中斷", true);
+    stopLiveVoiceDirector(false);
+  };
+}
+
+function stopLiveVoiceDirector(showToast = true) {
+  try { liveVoice.processor?.disconnect(); } catch {}
+  try { liveVoice.inCtx?.close(); } catch {}
+  try { liveVoice.outCtx?.close(); } catch {}
+  try { liveVoice.micStream?.getTracks().forEach((tr) => tr.stop()); } catch {}
+  try { liveVoice.ws?.close(); } catch {}
+  liveVoice.ws = null;
+  liveVoice.processor = null;
+  liveVoice.inCtx = null;
+  liveVoice.outCtx = null;
+  liveVoice.micStream = null;
+  $("#live-voice-status").textContent = "待連線";
+  $("#btn-live-connect").style.display = "inline-block";
+  $("#btn-live-disconnect").style.display = "none";
+  if (showToast) toast("⏹ 已結束 Qwen-Audio-3.1-Live 實時語音通話");
 }
 
 function switchMainView(viewName) {
@@ -1005,20 +1205,26 @@ function wireEvents() {
     })
   );
 
-  // Audio playback
-  $("#btn-speak-yue").addEventListener("click", () => {
-    const ep = getActiveEpisode();
-    if (!ep) return;
-    const yueLines = (ep.scenes || [])
-      .flatMap((s) => (s.dialogues || []).map((d) => d.cantonese_alt || d.line))
-      .join("。");
-    speakText(yueLines || ep.script_markdown, "zh-HK");
+  // Qwen-Audio 3.1 Cloud Neural Voiceover playback + stop
+  $("#btn-speak-yue").addEventListener("click", () => synthesizeAndPlayQwenAudio("yue_hk", null, "script"));
+  $("#btn-speak-zh").addEventListener("click", () => synthesizeAndPlayQwenAudio("zh", null, "script"));
+  $("#btn-speak-stop").addEventListener("click", () => {
+    window.speechSynthesis?.cancel();
+    const p1 = $("#studio-audio-player");
+    const p2 = $("#trans-audio-player");
+    if (p1) p1.pause();
+    if (p2) p2.pause();
   });
-  $("#btn-speak-zh").addEventListener("click", () => {
-    const ep = getActiveEpisode();
-    if (ep) speakText(ep.script_markdown, "zh-CN");
+
+  // Qwen-Audio 3.1 Live Full-Duplex Voice Director
+  $("#btn-live-connect").addEventListener("click", startLiveVoiceDirector);
+  $("#btn-live-disconnect").addEventListener("click", () => stopLiveVoiceDirector(true));
+  $("#btn-apply-live-idea").addEventListener("click", () => {
+    if (liveVoice.lastAiText) {
+      $("#cocreate-input").value = `採納實時語音導演建議：${liveVoice.lastAiText}`;
+      toast("✨ 已將語音導演建議填入共創修訂欄，可直接點擊「共創修訂本集」！");
+    }
   });
-  $("#btn-speak-stop").addEventListener("click", () => window.speechSynthesis?.cancel());
 
   // Co-creation & Storyboard & Visuals & Translation & Compliance
   $("#btn-cocreate-revise").addEventListener("click", () => runCoCreate("revise"));

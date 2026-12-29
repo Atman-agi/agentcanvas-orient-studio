@@ -1,4 +1,5 @@
 import { getEnv, sanitizeAndFirewallInput, uid } from "@/lib/ai";
+import { synthesizeQwenAudioToR2, type AudioLang } from "@/lib/audio";
 import {
   listAllCulturalKB,
   loadFullProjectWorkspace,
@@ -113,6 +114,21 @@ const MCP_TOOLS = [
         target_market: { type: "string", enum: ["hk_gba", "north_america", "europe", "southeast_asia", "lusophone"] },
       },
       required: ["project_id"],
+    },
+  },
+  {
+    name: "cultural_voice_narrator",
+    description:
+      "Synthesize studio-quality Cantonese (yue_hk), Mandarin (zh), English (en), or Portuguese (pt) neural voiceover using Qwen-Audio 3.1 (qwen-audio-3.1-realtime-flash) and cache the 24kHz WAV master in Cloudflare R2.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "Script or narration text to synthesize (up to 320 chars per clip)" },
+        lang: { type: "string", enum: ["yue_hk", "zh", "en", "pt"] },
+        voice: { type: "string", enum: ["longanqian_v3.1", "longanfengyue_v3.1"] },
+        project_id: { type: "string", description: "Optional project ID for R2 archival" },
+      },
+      required: ["text"],
     },
   },
 ];
@@ -357,6 +373,16 @@ export async function POST(request: Request) {
             episode: ep,
             worldview: ws.project.worldview_snapshot,
             target_market: (args.target_market as TargetMarket) || ws.project.target_market,
+            protocol: "mcp",
+          });
+          break;
+        }
+        case "cultural_voice_narrator": {
+          toolOutput = await synthesizeQwenAudioToR2(env, {
+            project_id: args.project_id ? String(args.project_id) : undefined,
+            text: String(args.text || "歡迎來到香港東方故事工坊。"),
+            lang: (args.lang as AudioLang) || "yue_hk",
+            voice: args.voice ? String(args.voice) : "longanqian_v3.1",
             protocol: "mcp",
           });
           break;

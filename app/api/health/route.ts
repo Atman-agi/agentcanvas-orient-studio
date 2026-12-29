@@ -31,13 +31,20 @@ export async function GET() {
           configured: Boolean(env.DEEPSEEK_API_KEY),
           fallback: MODELS.LLM_PRIMARY,
         },
+        voice_audio: {
+          provider: env.QWEN_API_KEY ? "Alibaba DashScope Qwen-Audio 3.1" : "Browser Web Speech",
+          tts_model: "qwen-audio-3.1-realtime-flash",
+          live_model: "qwen-audio-3.1-live",
+          configured: Boolean(env.QWEN_API_KEY),
+          live_ws_endpoint: "/api/voice-live",
+        },
         workers_ai: { status: "bound", models: MODELS },
       },
       protocols: {
         a2a_card: "/.well-known/agent.json",
         a2a_rpc: "/api/a2a",
         mcp_rpc: "/api/mcp",
-        mcp_tools_count: 7,
+        mcp_tools_count: 8,
       },
     });
   } catch (err) {

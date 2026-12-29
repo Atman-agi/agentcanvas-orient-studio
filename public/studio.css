@@ -480,3 +480,23 @@ body {
 .trans-script-rich h4 { margin: 14px 0 6px; color: var(--seal); font-family: var(--serif); font-size: 15px; border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
 .trans-script-rich p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.75; }
 .trans-script-rich blockquote { margin: 8px 0 12px; padding: 8px 12px; background: var(--paper-soft); border-left: 3px solid var(--gold); border-radius: 6px; font-size: 13px; }
+
+/* QWEN-AUDIO 3.1 STUDIO PLAYER & LIVE VOICE DIRECTOR */
+.audio-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.voice-select { width: auto !important; padding: 5px 8px !important; font-size: 12px !important; }
+.btn-audio-qwen { background: #14263b; color: #f7e9cd; border-color: var(--gold); }
+.btn-audio-qwen:hover { background: var(--seal); color: #fff; border-color: var(--seal); }
+.studio-audio-bar {
+  background: linear-gradient(135deg, #162336, #1e3148); color: #f6efe2;
+  border: 1px solid var(--gold); border-radius: 11px; padding: 10px 14px; margin-bottom: 14px;
+}
+.audio-bar-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 12px; font-family: var(--mono); color: #f5d892; }
+.audio-dl-link { color: #9fe8dc; text-decoration: none; font-weight: 600; }
+.audio-dl-link:hover { text-decoration: underline; }
+.live-director-card { border-top: 3px solid var(--jade); background: linear-gradient(180deg, #fffdf8, #f3faf8); }
+.live-transcript {
+  margin-top: 10px; background: #131d2c; color: #e6effa; border-radius: 9px; padding: 10px 12px;
+  font-size: 12px; max-height: 170px; overflow-y: auto; line-height: 1.6;
+}
+.live-line-user { color: #f6d58b; margin-bottom: 4px; }
+.live-line-ai { color: #9fe8dc; margin-bottom: 6px; }

@@ -281,15 +281,47 @@
                     <p id="ep-logline-display" class="logline"></p>
                   </div>
                   <div class="audio-controls">
-                    <button class="btn-sm" id="btn-speak-yue">🔊 粵語試聽</button>
-                    <button class="btn-sm" id="btn-speak-zh">🔊 國語試聽</button>
+                    <select id="voice-select" class="voice-select" title="Qwen-Audio 3.1 音色">
+                      <option value="longanqian_v3.1">音色：龍安淺 v3.1</option>
+                      <option value="longanfengyue_v3.1">音色：龍安風月 v3.1</option>
+                    </select>
+                    <button class="btn-sm btn-audio-qwen" id="btn-speak-yue">🎙️ Qwen 粵語配音</button>
+                    <button class="btn-sm btn-audio-qwen" id="btn-speak-zh">🎙️ Qwen 國語配音</button>
                     <button class="btn-sm btn-ghost" id="btn-speak-stop">■ 停止</button>
                   </div>
+                </div>
+                <div id="studio-audio-bar" class="studio-audio-bar" style="display:none;">
+                  <div class="audio-bar-meta">
+                    <span id="studio-audio-label">🎙️ Qwen-Audio 3.1 Studio WAV</span>
+                    <a id="studio-audio-dl" class="audio-dl-link" href="#" download>⬇ 下載 .WAV 母帶</a>
+                  </div>
+                  <audio id="studio-audio-player" controls style="width:100%;height:36px;"></audio>
                 </div>
                 <div id="script-scenes-render" class="screenplay-body"></div>
               </div>
 
               <div class="side-stack">
+                <!-- LIVE VOICE CULTURAL DIRECTOR (QWEN-AUDIO-3.1-LIVE) -->
+                <div class="paper-card live-director-card">
+                  <div class="panel-head" style="margin-bottom:6px;">
+                    <h4 style="margin:0;">📞 實時語音文化導演 (Qwen 3.1 Live)</h4>
+                    <span class="badge-jade" id="live-voice-status" style="margin:0;">待連線</span>
+                  </div>
+                  <p class="small-muted">調用 <code>qwen-audio-3.1-live</code> + <code>qwen-audio-3.1-realtime-flash</code> 全雙工語音通話，對著麥克風直接與粵語/雙語文化導演討論劇本與分鏡。</p>
+                  <div class="btn-row" style="margin-top:6px;">
+                    <select id="live-lang-select" style="width:auto;min-width:128px;">
+                      <option value="yue_hk">🇭🇰 香港粵語導演</option>
+                      <option value="zh">🇨🇳 普通話導演</option>
+                      <option value="en">🇬🇧 English Director</option>
+                      <option value="pt">🇵🇹 Diretor PT</option>
+                    </select>
+                    <button class="btn-jade-sm" id="btn-live-connect">🎙️ 開始實時語音通話</button>
+                    <button class="btn-outline-sm" id="btn-live-disconnect" style="display:none;">⏹ 結束通話</button>
+                  </div>
+                  <div id="live-transcript-box" class="live-transcript" style="display:none;"></div>
+                  <button class="btn-sm" id="btn-apply-live-idea" style="display:none;margin-top:8px;width:100%;">✨ 將語音導演建議一鍵填入共創修訂欄</button>
+                </div>
+
                 <!-- MULTI-ROUND CO-CREATION BOX -->
                 <div class="paper-card highlight-border">
                   <h4>✍️ 多輪劇本共創與跨集/跨體裁改編</h4>
@@ -469,6 +501,7 @@
               <option value="guofeng_visual_studio">tools/call → guofeng_visual_studio (國風視覺)</option>
               <option value="cultural_translator">tools/call → cultural_translator (多語種文化譯介)</option>
               <option value="compliance_ip_auditor">tools/call → compliance_ip_auditor (合規與安全審查)</option>
+              <option value="cultural_voice_narrator">tools/call → cultural_voice_narrator (Qwen 3.1 雲端神經配音)</option>
             </select>
           </div>
           <div class="form-group">

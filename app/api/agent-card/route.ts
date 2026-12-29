@@ -83,6 +83,12 @@ export async function GET(request: Request) {
         description: "Performs Llama Guard 3 safety screening, Public Domain/Licensed/Original IP provenance analysis, 5-market cultural taboo checks, and SHA-256 certification.",
         tags: ["compliance", "ip-licensing", "llama-guard-3", "overseas-taboo"],
       },
+      {
+        id: "cultural_voice_narrator",
+        name: "Qwen-Audio 3.1 Neural Voiceover & Live Voice Director (粵普英葡雲端配音與實時語音導演)",
+        description: "Synthesizes studio-grade 24kHz Cantonese, Mandarin, English, and Portuguese narration via qwen-audio-3.1-realtime-flash (cached in R2) and hosts a full-duplex live voice cultural director via qwen-audio-3.1-live (/api/voice-live).",
+        tags: ["tts", "cantonese", "qwen-audio-3.1", "realtime-voice", "r2"],
+      },
     ],
   };
 
