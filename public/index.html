@@ -527,17 +527,17 @@
         <div>
           <span class="eyebrow">OPEN AGENT PROTOCOLS · MCP JSON-RPC 2.0 & A2A v0.3</span>
           <h2>🔌 <span data-i18n="proto_page_title">开放协议 / MCP 开发者控制台与生态集成</span></h2>
-          <p data-i18n="proto_page_sub">全平台 8 大核心创作能力均已封装为可独立调用的标准化 MCP 工具（<code>POST /api/mcp</code>）与 A2A 智能体卡片（<code>GET /.well-known/agent.json</code>），可直接接入外部智能体与内容平台。</p>
+          <p data-i18n="proto_page_sub">全平台 9 大核心创作能力均已封装为可独立调用的标准化 MCP 工具（<code>POST /api/mcp</code>）与 A2A 智能体卡片（<code>GET /.well-known/agent.json</code>），可直接接入外部智能体与内容平台。</p>
         </div>
       </div>
 
       <div class="split-2">
         <div class="paper-card">
-          <h3>🛠️ 独立调用 8 大 MCP 工具 (<code>POST /api/mcp</code>)</h3>
+          <h3>🛠️ 独立调用 9 大 MCP 工具 (<code>POST /api/mcp</code>)</h3>
           <div class="form-group">
             <label for="mcp-tool-select">选择 MCP 方法 / 工具</label>
             <select id="mcp-tool-select">
-              <option value="__list">tools/list — 列出全部 8 个封装工具</option>
+              <option value="__list">tools/list — 列出全部 9 个封装工具</option>
               <option value="__resources">resources/list — 列出中华文化知识库资源</option>
               <option value="ip_worldview_manager">tools/call → ip_worldview_manager (IP世界观)</option>
               <option value="cultural_kb_verifier">tools/call → cultural_kb_verifier (中华文化知识库)</option>
@@ -564,7 +564,7 @@
         <div class="paper-card">
           <h3>🚀 平台生态集成与能力就绪清单</h3>
           <ul class="checklist" id="readiness-checklist">
-            <li><span class="chk-ok">READY</span> <strong>8 大独立 MCP 工具封装</strong>：世界观、文化知识库、国风视觉、文化译介、故事体裁、分镜引擎、合规审查、神经配音均独立暴露于 <code>/api/mcp</code></li>
+            <li><span class="chk-ok">READY</span> <strong>9 大独立 MCP 工具封装</strong>：世界观、文化知识库、国风视觉、文化译介、故事体裁、分镜引擎、合规审查、神经配音与商业 ESG 估值均独立暴露于 <code>/api/mcp</code></li>
             <li><span class="chk-ok">READY</span> <strong>标准 A2A 智能体发现与编排</strong>：完整实现 <code>/.well-known/agent.json</code> 与 <code>/api/a2a</code> (<code>tasks/send</code>, <code>tasks/get</code>)</li>
             <li><span class="chk-ok">READY</span> <strong>全模态云端原生架构</strong>：多语言剧本、国风视觉、24kHz 云端神经配音与全双工实时语音导演一站式协同</li>
             <li><span class="chk-ok">READY</span> <strong>三层内容安全与版权防线</strong>：Prompt 注入/PII 脱敏防火墙 + AI 安全审计 + SHA-256 IP 授权溯源证书</li>

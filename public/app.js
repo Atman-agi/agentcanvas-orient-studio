@@ -90,7 +90,7 @@ const I18N = {
     kb_verify_head: "实时语义典籍考证",
     btn_kb_verify: "执行语义考证",
     proto_page_title: "开放协议 / MCP 开发者控制台与生态集成",
-    proto_page_sub: "全平台 8 大核心创作能力均已封装为可独立调用的标准化 MCP 工具与 A2A 智能体卡片，可直接接入外部智能体与内容平台。",
+    proto_page_sub: "全平台 9 大核心创作能力均已封装为可独立调用的标准化 MCP 工具与 A2A 智能体卡片，可直接接入外部智能体与内容平台。",
     btn_animatic: "播放国风动态预告片",
     btn_export_webm: "导出 720p .WebM",
     btn_drama: "多角色有声剧",
@@ -179,7 +179,7 @@ const I18N = {
     kb_verify_head: "實時語義典籍考證",
     btn_kb_verify: "執行語義考證",
     proto_page_title: "開放協議 / MCP 開發者控制台與生態集成",
-    proto_page_sub: "全平台 8 大核心創作能力均已封裝為可獨立調用的標準化 MCP 工具與 A2A 智能體卡片，可直接接入外部智能體與內容平台。",
+    proto_page_sub: "全平台 9 大核心創作能力均已封裝為可獨立調用的標準化 MCP 工具與 A2A 智能體卡片，可直接接入外部智能體與內容平台。",
     btn_animatic: "播放國風動態預告片",
     btn_export_webm: "導出 720p .WebM",
     btn_drama: "多角色有聲劇",
@@ -268,7 +268,7 @@ const I18N = {
     kb_verify_head: "Real-Time Semantic Cultural Verification",
     btn_kb_verify: "Verify Citations",
     proto_page_title: "Open Protocols (MCP & A2A) Developer Console",
-    proto_page_sub: "All 8 modular creative agents are exposed via standard MCP JSON-RPC 2.0 and A2A Agent Discovery for ecosystem interoperability.",
+    proto_page_sub: "All 9 modular creative agents are exposed via standard MCP JSON-RPC 2.0 and A2A Agent Discovery for ecosystem interoperability.",
     btn_animatic: "Play Guofeng Animatic",
     btn_export_webm: "Export 720p .WebM",
     btn_drama: "Multi-Voice Drama",
@@ -1322,6 +1322,12 @@ async function launchFullPipeline(payload, autoRenderFlux = true) {
             `${data.message}${data.latency_ms ? ` (${data.latency_ms}ms · ${data.model || ""})` : ""}`,
             data.state === "done"
           );
+        } else if (evName === "workspace" && data.workspace) {
+          // Progressive rendering! Show script/storyboard/compliance immediately while remaining nodes finish
+          state.activeWorkspace = data.workspace;
+          const eps = data.workspace.episodes || [];
+          state.activeEpisodeId = eps.length ? eps[eps.length - 1].id : null;
+          renderWorkspace();
         } else if (evName === "complete") {
           finalWorkspace = data.workspace;
           totalMs = data.latency_ms || 0;
@@ -1339,7 +1345,21 @@ async function launchFullPipeline(payload, autoRenderFlux = true) {
       state.projects = listRes.projects || [];
       renderWorkspace();
       renderProjectsList();
+      if (badge) {
+        badge.textContent = "✅ 多智能体协同完成 · 已归档";
+        badge.classList.remove("live");
+      }
       toast(`🎉 全链路多智能体创作完成（${(totalMs / 1000).toFixed(1)}s），已包含国风视觉与商业估值！`);
+    } else if (state.activeWorkspace) {
+      const listRes = await apiJson("/api/projects").catch(() => null);
+      if (listRes?.projects) {
+        state.projects = listRes.projects;
+        renderProjectsList();
+      }
+      if (badge) {
+        badge.textContent = "✅ 创作流已同步";
+        badge.classList.remove("live");
+      }
     }
   } catch (err) {
     resetGraph("idle");

@@ -192,6 +192,7 @@ export async function runLLMJson<T>(
           "Content-Type": "application/json",
           Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
         },
+        signal: AbortSignal.timeout(24000),
         body: JSON.stringify({
           model: dsModel,
           messages: [
