@@ -7,6 +7,9 @@ export interface EnvBindings {
   DEEPSEEK_API_KEY?: string;
   DEEPSEEK_BASE_URL?: string;
   DEEPSEEK_MODEL?: string;
+  BACKUP_LLM_API_KEY?: string;
+  BACKUP_LLM_BASE_URL?: string;
+  BACKUP_LLM_MODEL?: string;
   QWEN_API_KEY?: string;
   APP_NAME?: string;
   APP_EDITION?: string;
