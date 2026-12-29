@@ -1942,7 +1942,12 @@ async function renderAiVideos(shotIds = null) {
     const okItem = (res.results || []).find((r) => r.ok);
     toast(`🎬 真 AI 视频生成完成（${res.rendered_count}/${res.total_requested} 镜 · 模型 ${okItem?.model || "Cloudflare Video"}），已存入 R2！`);
   } catch (err) {
-    toast(`真 AI 视频生成提示：${err.message}`, true);
+    const rawMsg = String(err.message || "");
+    if (rawMsg.includes("2021") || rawMsg.toLowerCase().includes("unified billing")) {
+      toast("💡 请在 Cloudflare 控制台 → AI → AI Gateway → Unified Billing 充值少量额度（如 $5 可生成 ~200 条 Pruna 720p 真视频），充值后点击即可直接出片！", true);
+    } else {
+      toast(`真 AI 视频生成提示：${rawMsg}`, true);
+    }
   } finally {
     setBusy(false);
   }

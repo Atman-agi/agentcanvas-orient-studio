@@ -1,4 +1,5 @@
 import { getEnv, logAgentTrace, sanitizeAndFirewallInput, uid } from "@/lib/ai";
+import { invalidateProjectEdgeCaches, KV_KEYS, KV_TTL, kvGetJson, kvJsonResponse, kvSetJson } from "@/lib/cache";
 import {
   loadFullProjectWorkspace,
   rowToProject,
@@ -12,13 +13,21 @@ import {
 import type { GuofengStyle, NarrativeMode, StoryGenre, TargetMarket } from "@/lib/types";
 
 export async function GET() {
+  const t0 = Date.now();
   try {
     const env = getEnv();
+    const cacheKey = KV_KEYS.projectsList();
+    const cached = await kvGetJson<{ ok: boolean; count: number; projects: unknown[] }>(env, cacheKey);
+    if (cached && Array.isArray(cached.projects)) {
+      return kvJsonResponse(cached, { hit: true, key: cacheKey, ttlSec: KV_TTL.PROJECTS_LIST, latencyMs: Date.now() - t0 });
+    }
     const { results } = await env.DB.prepare(
       "SELECT * FROM projects ORDER BY updated_at DESC LIMIT 30"
     ).all();
     const projects = (results || []).map((r) => rowToProject(r as Record<string, unknown>));
-    return Response.json({ ok: true, count: projects.length, projects });
+    const payload = { ok: true, count: projects.length, projects };
+    await kvSetJson(env, cacheKey, payload, KV_TTL.PROJECTS_LIST);
+    return kvJsonResponse(payload, { hit: false, key: cacheKey, ttlSec: KV_TTL.PROJECTS_LIST, latencyMs: Date.now() - t0 });
   } catch (err) {
     return Response.json(
       { ok: false, error: err instanceof Error ? err.message : "Failed to list projects" },
@@ -184,6 +193,7 @@ export async function POST(request: Request) {
       output_summary: `End-to-end A2A pipeline completed in ${Date.now() - t0}ms (ready for Flux Guofeng visual rendering & exports)`,
     });
 
+    await invalidateProjectEdgeCaches(env, projectId);
     const workspace = await loadFullProjectWorkspace(env, projectId);
     return Response.json({ ok: true, latency_ms: Date.now() - t0, workspace }, { status: 201 });
   } catch (err) {

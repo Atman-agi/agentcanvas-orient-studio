@@ -1,4 +1,5 @@
 import { getEnv, sanitizeAndFirewallInput } from "@/lib/ai";
+import { invalidateProjectEdgeCaches } from "@/lib/cache";
 import { loadFullProjectWorkspace, toolGuofengVisualStudio } from "@/lib/tools";
 
 /**
@@ -68,6 +69,7 @@ export async function PATCH(
       });
     }
 
+    await invalidateProjectEdgeCaches(env, id, existing.episode_id);
     const updated = await loadFullProjectWorkspace(env, id);
     return Response.json({ ok: true, shot_id: shotId, workspace: updated });
   } catch (err) {

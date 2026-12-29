@@ -1,11 +1,20 @@
 import { getEnv, sanitizeAndFirewallInput } from "@/lib/ai";
+import { invalidateWorldviewsEdgeCache, KV_KEYS, KV_TTL, kvGetJson, kvJsonResponse, kvSetJson } from "@/lib/cache";
 import { listAllWorldviews, toolIpWorldviewManager } from "@/lib/tools";
 
 export async function GET() {
+  const t0 = Date.now();
   try {
     const env = getEnv();
+    const cacheKey = KV_KEYS.worldviewsList();
+    const cached = await kvGetJson<{ ok: boolean; count: number; worldviews: unknown[] }>(env, cacheKey);
+    if (cached && Array.isArray(cached.worldviews)) {
+      return kvJsonResponse(cached, { hit: true, key: cacheKey, ttlSec: KV_TTL.WORLDVIEWS_LIST, latencyMs: Date.now() - t0 });
+    }
     const worldviews = await listAllWorldviews(env);
-    return Response.json({ ok: true, count: worldviews.length, worldviews });
+    const payload = { ok: true, count: worldviews.length, worldviews };
+    await kvSetJson(env, cacheKey, payload, KV_TTL.WORLDVIEWS_LIST);
+    return kvJsonResponse(payload, { hit: false, key: cacheKey, ttlSec: KV_TTL.WORLDVIEWS_LIST, latencyMs: Date.now() - t0 });
   } catch (err) {
     return Response.json(
       { ok: false, error: err instanceof Error ? err.message : "Failed to load worldviews" },
@@ -32,6 +41,7 @@ export async function POST(request: Request) {
       ip_license_type: body.ip_license_type,
       protocol: "workflow",
     });
+    await invalidateWorldviewsEdgeCache(env);
     return Response.json({ ok: true, ...res }, { status: 201 });
   } catch (err) {
     return Response.json(

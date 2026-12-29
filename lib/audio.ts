@@ -1,4 +1,5 @@
 import { logAgentTrace, runFastTextTransform, sha256Hex } from "./ai";
+import { KV_KEYS, KV_TTL, kvGetJson, kvSetJson } from "./cache";
 import type { EnvBindings } from "./types";
 
 export const QWEN_AUDIO_MODELS = {
@@ -394,6 +395,26 @@ export async function synthesizeQwenAudioToR2(
     }
   }
 
+  // Layer 0 Edge KV Cache: skips LLM language purification + R2 head + Qwen WebSocket on repeat playback!
+  const rawSig = (
+    await sha256Hex(`v5|${params.project_id || "mcp"}|${params.episode_id || "clip"}|${params.lang}|${voice}|${params.text.trim().slice(0, 460)}`)
+  ).slice(0, 20);
+  const kvAudioKey = KV_KEYS.audioClip(rawSig);
+  const kvAudioHit = await kvGetJson<{
+    audio_url: string;
+    r2_key: string;
+    duration_sec: number;
+    bytes: number;
+    model_used: string;
+    voice: string;
+    voice_label: string;
+    spoken_text: string;
+    transcript: string;
+  }>(env, kvAudioKey);
+  if (kvAudioHit?.audio_url) {
+    return { ...kvAudioHit, cached: true };
+  }
+
   // Step 1: Guarantee 100% pure target-language script BEFORE synthesis!
   const spokenText = await ensureExactLanguageText(env, params.text, params.lang);
   if (!spokenText) {
@@ -410,7 +431,7 @@ export async function synthesizeQwenAudioToR2(
   const existing = await env.R2.head(r2Key);
   if (existing && existing.size > 44) {
     const durationSec = Math.round(((existing.size - 44) / (24000 * 2)) * 10) / 10;
-    return {
+    const hitPayload = {
       audio_url: `/api/assets/${r2Key}`,
       r2_key: r2Key,
       duration_sec: durationSec,
@@ -418,10 +439,11 @@ export async function synthesizeQwenAudioToR2(
       model_used: QWEN_AUDIO_MODELS.REALTIME_FLASH,
       voice,
       voice_label: voiceLabel,
-      cached: true,
       spoken_text: spokenText,
       transcript: spokenText,
     };
+    await kvSetJson(env, kvAudioKey, hitPayload, KV_TTL.AUDIO_CLIP);
+    return { ...hitPayload, cached: true };
   }
 
   const wsUrl = `https://dashscope.aliyuncs.com/api-ws/v1/realtime?model=${QWEN_AUDIO_MODELS.REALTIME_FLASH}`;
@@ -568,7 +590,7 @@ export async function synthesizeQwenAudioToR2(
     output_summary: `Generated ${durationSec}s 24kHz WAV (${voiceLabel}) -> R2`,
   });
 
-  return {
+  const resultPayload = {
     audio_url: `/api/assets/${r2Key}`,
     r2_key: r2Key,
     duration_sec: durationSec,
@@ -576,8 +598,9 @@ export async function synthesizeQwenAudioToR2(
     model_used: QWEN_AUDIO_MODELS.REALTIME_FLASH,
     voice,
     voice_label: voiceLabel,
-    cached: false,
     spoken_text: spokenText,
     transcript: cleanTranscript,
   };
+  await kvSetJson(env, kvAudioKey, resultPayload, KV_TTL.AUDIO_CLIP);
+  return { ...resultPayload, cached: false };
 }

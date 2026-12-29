@@ -20,7 +20,12 @@ export async function GET() {
       latency_ms: Date.now() - t0,
       bindings: {
         d1: { status: "connected", worldviews: wvCount?.c ?? 0, cultural_kb: kbCount?.c ?? 0, projects: prjCount?.c ?? 0, agent_traces: trCount?.c ?? 0 },
-        kv: { status: "connected" },
+        kv: {
+          status: "connected",
+          strategy: "8-Layer Edge Cache-Aside + Automatic Write-Through Invalidation",
+          layers: ["projects:list", "workspace", "worldviews:list", "cultural_kb", "harness_summary", "timeline_ir", "presentation_slides", "audio_clips"],
+          observability_header: "X-Edge-Cache: HIT | MISS",
+        },
         r2: { status: "bound", bucket: "agentcanvas-orient-assets" },
         llm_primary: {
           provider: "DeepSeek Dual-Key + Cloudflare Workers Paid (Fallback: Alibaba Free 6-Model Pool)",

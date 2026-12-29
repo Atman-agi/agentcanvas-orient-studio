@@ -1,4 +1,5 @@
 import { env as cfEnv } from "cloudflare:workers";
+import { invalidateProjectEdgeCaches } from "./cache";
 import type { AgentTraceStep, EnvBindings } from "./types";
 
 export const MODELS = {
@@ -1474,6 +1475,10 @@ export async function logAgentTrace(
         (trace.output_summary ?? "").slice(0, 500)
       )
       .run();
+    // Surgically invalidate project Edge KV caches whenever a mutating agent updates D1!
+    if (trace.project_id && trace.tool_name !== "cultural_voice_narrator" && trace.tool_name !== "qwen_audio_live_session") {
+      await invalidateProjectEdgeCaches(env, trace.project_id);
+    }
   } catch {
     // Non-blocking telemetry failure
   }

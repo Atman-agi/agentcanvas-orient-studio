@@ -1,4 +1,5 @@
 import { getEnv, logAgentTrace, runLLMJson, uid } from "@/lib/ai";
+import { KV_KEYS, KV_TTL, kvGetJson, kvJsonResponse, kvSetJson } from "@/lib/cache";
 import { loadFullProjectWorkspace } from "@/lib/tools";
 import type { PresentationDeck, PresentationSlide } from "@/lib/types";
 
@@ -507,6 +508,7 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const t0 = Date.now();
   try {
     const env = getEnv();
     await ensureSlidesTable(env);
@@ -514,6 +516,17 @@ export async function GET(
     const url = new URL(request.url);
     const episodeId = url.searchParams.get("episode_id") || undefined;
     const refresh = url.searchParams.get("refresh") === "1";
+    const cacheKey = KV_KEYS.slides(id, episodeId);
+
+    if (!refresh) {
+      const kvDeck = await kvGetJson<PresentationDeck>(env, cacheKey);
+      if (kvDeck?.slides?.length) {
+        return kvJsonResponse(
+          { ok: true, cached: true, deck: kvDeck },
+          { hit: true, key: cacheKey, ttlSec: KV_TTL.SLIDES, latencyMs: Date.now() - t0 }
+        );
+      }
+    }
 
     const ws = await loadFullProjectWorkspace(env, id);
     if (!ws || ws.episodes.length === 0) {
@@ -533,12 +546,21 @@ export async function GET(
         .first<{ deck_json: string }>();
       if (existing?.deck_json) {
         const deck = JSON.parse(existing.deck_json) as PresentationDeck;
-        return Response.json({ ok: true, cached: true, deck });
+        await kvSetJson(env, cacheKey, deck, KV_TTL.SLIDES);
+        return kvJsonResponse(
+          { ok: true, cached: true, deck },
+          { hit: false, key: cacheKey, ttlSec: KV_TTL.SLIDES, latencyMs: Date.now() - t0 }
+        );
       }
     }
 
     const deck = await generateRichPresentationDeck(env, ws, ep.id);
-    return Response.json({ ok: true, cached: false, deck });
+    await kvSetJson(env, cacheKey, deck, KV_TTL.SLIDES);
+    await kvSetJson(env, KV_KEYS.slides(id), deck, KV_TTL.SLIDES);
+    return kvJsonResponse(
+      { ok: true, cached: false, deck },
+      { hit: false, key: cacheKey, ttlSec: KV_TTL.SLIDES, latencyMs: Date.now() - t0 }
+    );
   } catch (err) {
     return Response.json(
       { ok: false, error: err instanceof Error ? err.message : "Slide deck load failed" },
@@ -561,6 +583,8 @@ export async function POST(
       return Response.json({ ok: false, error: "Project not found" }, { status: 404 });
     }
     const deck = await generateRichPresentationDeck(env, ws, body.episode_id);
+    await kvSetJson(env, KV_KEYS.slides(id, deck.episode_id), deck, KV_TTL.SLIDES);
+    await kvSetJson(env, KV_KEYS.slides(id), deck, KV_TTL.SLIDES);
     return Response.json({ ok: true, cached: false, deck });
   } catch (err) {
     return Response.json(
