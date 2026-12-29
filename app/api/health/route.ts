@@ -25,6 +25,12 @@ export async function GET() {
         d1: { status: "connected", worldviews: wvCount?.c ?? 0, cultural_kb: kbCount?.c ?? 0, projects: prjCount?.c ?? 0, agent_traces: trCount?.c ?? 0 },
         kv: { status: "connected" },
         r2: { status: "bound", bucket: "agentcanvas-orient-assets" },
+        llm_primary: {
+          provider: env.DEEPSEEK_API_KEY ? "DeepSeek API" : "Cloudflare Workers AI",
+          model: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || MODELS.DEEPSEEK_PRIMARY) : MODELS.LLM_PRIMARY,
+          configured: Boolean(env.DEEPSEEK_API_KEY),
+          fallback: MODELS.LLM_PRIMARY,
+        },
         workers_ai: { status: "bound", models: MODELS },
       },
       protocols: {

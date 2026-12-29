@@ -4,6 +4,9 @@ export interface EnvBindings {
   R2: R2Bucket;
   AI: Ai;
   ASSETS: Fetcher;
+  DEEPSEEK_API_KEY?: string;
+  DEEPSEEK_BASE_URL?: string;
+  DEEPSEEK_MODEL?: string;
   APP_NAME?: string;
   CONTEST_TEAM_ID?: string;
   CONTEST_TEAM_NAME?: string;

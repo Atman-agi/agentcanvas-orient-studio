@@ -194,7 +194,8 @@ async function bootstrap() {
     ]);
 
     const d1 = health.bindings?.d1 || {};
-    $("#edge-status-text").textContent = `D1(${d1.worldviews} IP / ${d1.cultural_kb} KB) · KV · R2 · Workers AI`;
+    const dsOn = health.bindings?.llm_primary?.configured;
+    $("#edge-status-text").textContent = `${dsOn ? "DeepSeek + " : ""}D1(${d1.worldviews} IP / ${d1.cultural_kb} KB) · KV · R2 · AI`;
 
     state.worldviews = wvRes.worldviews || [];
     state.kbEntries = kbRes.entries || [];

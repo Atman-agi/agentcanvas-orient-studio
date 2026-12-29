@@ -2,6 +2,7 @@ import { env as cfEnv } from "cloudflare:workers";
 import type { AgentTraceStep, EnvBindings } from "./types";
 
 export const MODELS = {
+  DEEPSEEK_PRIMARY: "deepseek-chat",
   LLM_PRIMARY: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
   LLM_FALLBACK: "@cf/meta/llama-4-scout-17b-16e-instruct",
   LLM_CHINESE_REASON: "@cf/qwen/qwen3.8-27b",
@@ -163,7 +164,9 @@ export function extractJsonFromText<T>(raw: string): T {
 }
 
 /**
- * Structured JSON LLM runner on Cloudflare Workers AI with automatic fallback
+ * Structured JSON LLM runner:
+ * Primary: DeepSeek API (deepseek-chat) when env.DEEPSEEK_API_KEY secret is configured
+ * Fallback: Cloudflare Workers AI (llama-3.3-70b / llama-4-scout) for zero-downtime edge resilience
  */
 export async function runLLMJson<T>(
   env: EnvBindings,
@@ -171,22 +174,63 @@ export async function runLLMJson<T>(
   userPrompt: string,
   opts: { maxTokens?: number; temperature?: number; preferModel?: string } = {}
 ): Promise<{ data: T; model: string; latencyMs: number }> {
-  const maxTokens = opts.maxTokens ?? 2600;
+  const maxTokens = opts.maxTokens ?? 2800;
   const temperature = opts.temperature ?? 0.55;
+  const fullSystem = `${systemPrompt}\n\nCRITICAL OUTPUT CONTRACT: Respond with ONLY a single strictly valid JSON object. Do NOT include markdown code fences, commentary, or trailing commas. Escape newlines inside JSON string values as \\n.`;
+
+  let lastError: unknown = null;
+
+  // 1) Primary: DeepSeek API (Superior Chinese/Cantonese literary craft, allusions & structured JSON)
+  if (env.DEEPSEEK_API_KEY && !opts.preferModel) {
+    const t0 = Date.now();
+    const baseUrl = (env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
+    const dsModel = env.DEEPSEEK_MODEL || MODELS.DEEPSEEK_PRIMARY;
+    try {
+      const resp = await fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: dsModel,
+          messages: [
+            { role: "system", content: fullSystem },
+            { role: "user", content: userPrompt },
+          ],
+          response_format: { type: "json_object" },
+          max_tokens: maxTokens,
+          temperature,
+          stream: false,
+        }),
+      });
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => "");
+        throw new Error(`DeepSeek HTTP ${resp.status}: ${errText.slice(0, 180)}`);
+      }
+      const json = (await resp.json()) as {
+        choices?: Array<{ message?: { content?: string | null } }>;
+      };
+      const content = json.choices?.[0]?.message?.content || "";
+      if (!content) throw new Error("DeepSeek returned empty content");
+      const data = extractJsonFromText<T>(content);
+      return { data, model: `deepseek/${dsModel}`, latencyMs: Date.now() - t0 };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  // 2) Zero-downtime Edge Fallback: Cloudflare Workers AI
   const candidates = opts.preferModel
     ? [opts.preferModel, MODELS.LLM_PRIMARY, MODELS.LLM_FALLBACK]
     : [MODELS.LLM_PRIMARY, MODELS.LLM_FALLBACK];
 
-  let lastError: unknown = null;
   for (const model of candidates) {
     const t0 = Date.now();
     try {
       const payload: Record<string, unknown> = {
         messages: [
-          {
-            role: "system",
-            content: `${systemPrompt}\n\nCRITICAL OUTPUT CONTRACT: Respond with ONLY a single strictly valid JSON object. Do NOT include markdown code fences, commentary, or trailing commas. Escape newlines inside JSON string values as \\n.`,
-          },
+          { role: "system", content: fullSystem },
           { role: "user", content: userPrompt },
         ],
         max_tokens: maxTokens,
@@ -204,7 +248,7 @@ export async function runLLMJson<T>(
     }
   }
   throw new Error(
-    `All Workers AI LLM models failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`
+    `All LLM providers failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`
   );
 }
 
