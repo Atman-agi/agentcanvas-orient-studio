@@ -30,7 +30,15 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const projectId = url.searchParams.get("project_id") || "";
   const lang = url.searchParams.get("lang") || "yue_hk";
-  const voice = url.searchParams.get("voice") || "longanqian_v3.1";
+  const defaultVoice =
+    lang === "en"
+      ? "beth_v3.1"
+      : lang === "pt"
+        ? "emily_v3.1"
+        : lang === "zh"
+          ? "longanqian_v3.1"
+          : "xuyanchu_v3.1";
+  const voice = url.searchParams.get("voice") || defaultVoice;
 
   let contextSummary = "AgentCanvas · 東方故事工坊（中華文化 IP 活化、影視分鏡與多語種國際傳播智能創作平台）";
   if (projectId) {
@@ -43,12 +51,12 @@ export async function GET(request: Request) {
 
   const langRule =
     lang === "en"
-      ? "Respond concisely and warmly in fluent English as a Hong Kong cultural film director."
+      ? "Respond concisely and warmly in 100% pure fluent English as a Hong Kong cultural film director."
       : lang === "pt"
-        ? "Responda de forma concisa e acolhedora em português como diretor cultural de cinema."
+        ? "Responda de forma concisa e acolhedora em português 100% puro como diretor cultural de cinema."
         : lang === "zh"
-          ? "請用親切、專業、簡潔的普通話作為中華文化影視導演與用戶即時語音探討劇本與分鏡。"
-          : "請全程用自然、地道、親切嘅香港粵語（廣東話）作為東方故事工坊嘅文化影視導演，簡潔精準回答用戶嘅劇本改編與非遺創作問題。";
+          ? "请用100%标准、亲切、专业的普通话作为中华文化影视导演与用户实时语音探讨剧本与分镜。"
+          : "请讲粤语。請全程100%使用純正、地道、親切嘅香港粵語（廣東話）作為東方故事工坊嘅文化影視導演，簡潔精準回答用戶嘅劇本改編與非遺創作問題，嚴禁講普通話。";
 
   const instructions = `${langRule}\n項目背景：${contextSummary}\n每次回覆保持在 2 至 4 句內，方便實時語音互動並能直接轉化為劇本修訂指令。`;
 

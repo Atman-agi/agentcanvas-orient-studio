@@ -182,6 +182,22 @@ function extractReadablePreview(raw: string): string {
 // Independent per-key circuit breakers for Dual-Key Parallel DeepSeek Pool (Key #1 Narrative + Key #2 Director)
 const deepseekCooldownUntil: [number, number] = [0, 0];
 
+/**
+ * Alibaba Bailian (DashScope) free-quota model lanes. Every lane uses a DIFFERENT primary model so that
+ * parallel agents hit different per-model rate-limit pools (one QWEN_API_KEY is enough!).
+ */
+export type LlmLane = "worldview" | "script" | "storyboard" | "translate" | "compliance" | "commercial";
+export const ALI_LANES: Record<LlmLane, string[]> = {
+  worldview: ["qwen4-35b-a3b", "deepseek-v4.1-flash-1214", "qwen4-max"],
+  script: ["qwen4-max", "kimi-k3.1-pro", "glm-5.4"],
+  storyboard: ["glm-5.4", "qwen4-max", "deepseek-v4.1-flash-1214"],
+  translate: ["deepseek-v4.1-flash-1214", "kimi-k3.1-pro", "qwen4-35b-a3b"],
+  compliance: ["kimi-k3.1-pro", "glm-5.4", "deepseek-v4.1-flash-1017"],
+  commercial: ["deepseek-v4.1-flash-1017", "glm-5.4", "qwen4-35b-a3b"],
+};
+const ALI_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1";
+const aliCooldownUntil: Record<string, number> = {};
+
 async function callOpenAiCompatStream(
   baseUrl: string,
   apiKey: string,
@@ -190,17 +206,18 @@ async function callOpenAiCompatStream(
   userPrompt: string,
   maxTokens: number,
   temperature: number,
-  onProgress?: (chars: number, preview: string) => void
+  onProgress?: (chars: number, preview: string) => void,
+  cfg: { noThink?: boolean; jsonMode?: boolean; firstTokenMs?: number; hardMs?: number } = {}
 ): Promise<string> {
   const controller = new AbortController();
   let gotFirstToken = false;
   // Fast 10s first-token watchdog; once tokens start flowing, allow up to 35s total!
   const firstTokenTimer = setTimeout(() => {
-    if (!gotFirstToken) controller.abort(new Error("First-token timeout (10s)"));
-  }, 10000);
+    if (!gotFirstToken) controller.abort(new Error("First-token timeout"));
+  }, cfg.firstTokenMs ?? 10000);
   const hardTimer = setTimeout(() => {
-    controller.abort(new Error("Stream total timeout (35s)"));
-  }, 35000);
+    controller.abort(new Error("Stream total timeout"));
+  }, cfg.hardMs ?? 35000);
 
   try {
     const resp = await fetch(`${baseUrl.replace(/\/+$/, "")}/chat/completions`, {
@@ -217,7 +234,8 @@ async function callOpenAiCompatStream(
           { role: "system", content: fullSystem },
           { role: "user", content: userPrompt },
         ],
-        response_format: { type: "json_object" },
+        ...(cfg.jsonMode === false ? {} : { response_format: { type: "json_object" } }),
+        ...(cfg.noThink ? { enable_thinking: false } : {}),
         max_tokens: maxTokens,
         temperature,
         stream: true,
@@ -250,8 +268,21 @@ async function callOpenAiCompatStream(
         if (payload === "[DONE]") continue;
         try {
           const chunk = JSON.parse(payload) as {
-            choices?: Array<{ delta?: { content?: string | null } }>;
+            choices?: Array<{ delta?: { content?: string | null; reasoning_content?: string | null } }>;
           };
+          const reasoning = chunk.choices?.[0]?.delta?.reasoning_content;
+          if (reasoning) {
+            // Reasoning models: thinking tokens count as liveness + stream into the Command Theater!
+            if (!gotFirstToken) {
+              gotFirstToken = true;
+              clearTimeout(firstTokenTimer);
+            }
+            const nowR = Date.now();
+            if (onProgress && nowR - lastEmitAt >= 420) {
+              lastEmitAt = nowR;
+              onProgress(assembled.length, `思考：${reasoning.replace(/\s+/g, " ").slice(0, 80)}`);
+            }
+          }
           const delta = chunk.choices?.[0]?.delta?.content;
           if (delta) {
             if (!gotFirstToken) {
@@ -281,11 +312,11 @@ async function callOpenAiCompatStream(
 }
 
 /**
- * 3-Tier Ultra-Resilient Structured JSON LLM Runner:
- * Tier 1:   DeepSeek API (`deepseek-chat`, real-time SSE `stream: true`, 12s first-token watchdog + 60s circuit breaker)
- * Tier 1.5: Optional Backup OpenAI-compatible Cloud LLM (`BACKUP_LLM_API_KEY`)
- * Tier 2:   Cloudflare Workers AI (`llama-3.3-70b-instruct-fp8-fast` -> `llama-4-scout`)
- * Tier 3:   OrientCanvas Edge Cultural Synthesizer (`fallbackBuilder`) — guarantees 0% failure even during double upstream outages
+ * 4-Tier Ultra-Resilient Structured JSON LLM Runner (Exact User Priority):
+ * Tier 1: DeepSeek Dual-Key Parallel Pool (Key#1 Narrative + Key#2 Director, SSE stream + cross-key failover)
+ * Tier 2: Cloudflare Workers AI Paid (`llama-3.3-70b-instruct-fp8-fast` -> `llama-4-scout`, ~1.5s unlimited!)
+ * Tier 3: Alibaba DashScope Free-Quota 6-Model Lanes (`qwen4-max` / `glm-5.4` / `kimi-k3.1-pro` / `deepseek-v4.1-flash`)
+ * Tier 4: OrientCanvas Edge Cultural Synthesizer (`fallbackBuilder`) — 0% failure floor
  */
 export async function runLLMJson<T>(
   env: EnvBindings,
@@ -296,6 +327,7 @@ export async function runLLMJson<T>(
     temperature?: number;
     preferModel?: string;
     keySlot?: "narrative" | "director";
+    lane?: LlmLane;
     onProgress?: (chars: number, preview: string) => void;
     fallbackBuilder?: () => T;
   } = {}
@@ -343,7 +375,63 @@ export async function runLLMJson<T>(
     }
   }
 
-  // Tier 1.5: Optional Backup OpenAI-Compatible Cloud LLM
+  // Tier 2: Cloudflare Workers AI Paid Edge Models (Fast, Unlimited!)
+  const cfCandidates = opts.preferModel
+    ? [opts.preferModel, MODELS.LLM_PRIMARY, MODELS.LLM_FALLBACK]
+    : [MODELS.LLM_PRIMARY, MODELS.LLM_FALLBACK];
+
+  for (const model of cfCandidates) {
+    const t0 = Date.now();
+    try {
+      const payload: Record<string, unknown> = {
+        messages: [
+          { role: "system", content: fullSystem },
+          { role: "user", content: userPrompt },
+        ],
+        max_tokens: maxTokens,
+        temperature,
+      };
+      if (model === MODELS.LLM_CHINESE_REASON) {
+        payload.reasoning_effort = "low";
+      }
+      const res = await env.AI.run(model as Parameters<Ai["run"]>[0], payload);
+      const text = extractTextFromAiResult(res);
+      const data = extractJsonFromText<T>(text);
+      if (opts.onProgress) {
+        opts.onProgress(text.length, extractReadablePreview(text));
+      }
+      return { data, model, latencyMs: Date.now() - t0 };
+    } catch (err) {
+      errors.push(`${model}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // Tier 3 (Fallback ONLY after DeepSeek & Workers Paid fail): Alibaba DashScope Free-Quota 6-Model Lanes
+  if (env.QWEN_API_KEY && !opts.preferModel) {
+    const lane = opts.lane || "script";
+    const candidates = ALI_LANES[lane].filter((m) => Date.now() >= (aliCooldownUntil[m] || 0)).slice(0, 2);
+    for (const m of candidates) {
+      const t0 = Date.now();
+      try {
+        let assembled = "";
+        try {
+          assembled = await callOpenAiCompatStream(ALI_BASE, env.QWEN_API_KEY, m, fullSystem, userPrompt, maxTokens, temperature, opts.onProgress, { noThink: true, jsonMode: true, firstTokenMs: 12000, hardMs: 50000 });
+        } catch (e1) {
+          const m1 = e1 instanceof Error ? e1.message : String(e1);
+          if (!/HTTP 400/.test(m1)) throw e1;
+          assembled = await callOpenAiCompatStream(ALI_BASE, env.QWEN_API_KEY, m, fullSystem, userPrompt, maxTokens, temperature, opts.onProgress, { noThink: false, jsonMode: false, firstTokenMs: 14000, hardMs: 55000 });
+        }
+        const data = extractJsonFromText<T>(assembled);
+        return { data, model: `alibaba/${m}`, latencyMs: Date.now() - t0 };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`Ali#${m}: ${msg}`);
+        aliCooldownUntil[m] = Date.now() + 60000;
+      }
+    }
+  }
+
+  // Tier 3.5: Optional Backup OpenAI-Compatible Cloud LLM
   if (env.BACKUP_LLM_API_KEY && env.BACKUP_LLM_BASE_URL && !opts.preferModel) {
     const bModel = env.BACKUP_LLM_MODEL || "qwen-plus";
     const t0 = Date.now();
@@ -365,35 +453,7 @@ export async function runLLMJson<T>(
     }
   }
 
-  // Tier 2: Cloudflare Workers AI Edge Models
-  const candidates = opts.preferModel
-    ? [opts.preferModel, MODELS.LLM_PRIMARY, MODELS.LLM_FALLBACK]
-    : [MODELS.LLM_PRIMARY, MODELS.LLM_FALLBACK];
-
-  for (const model of candidates) {
-    const t0 = Date.now();
-    try {
-      const payload: Record<string, unknown> = {
-        messages: [
-          { role: "system", content: fullSystem },
-          { role: "user", content: userPrompt },
-        ],
-        max_tokens: maxTokens,
-        temperature,
-      };
-      if (model === MODELS.LLM_CHINESE_REASON) {
-        payload.reasoning_effort = "low";
-      }
-      const res = await env.AI.run(model as Parameters<Ai["run"]>[0], payload);
-      const text = extractTextFromAiResult(res);
-      const data = extractJsonFromText<T>(text);
-      return { data, model, latencyMs: Date.now() - t0 };
-    } catch (err) {
-      errors.push(`${model}: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  // Tier 3: OrientCanvas Cultural Edge Synthesizer (Guaranteed zero-downtime synthesis grounded in D1 Worldview + KB!)
+  // Tier 4: OrientCanvas Cultural Edge Synthesizer (Guaranteed zero-downtime synthesis grounded in D1 Worldview + KB!)
   if (opts.fallbackBuilder) {
     const t0 = Date.now();
     const data = opts.fallbackBuilder();
@@ -869,19 +929,81 @@ function synthesizeGuofengConceptSvg(prompt: string): Uint8Array {
 }
 
 /**
- * Real Guofeng Image Generation via Cloudflare Workers AI Flux-1-Schnell
- * With seamless Museum-Grade Guofeng Concept Art SVG fallback if daily free neuron cap (4006) is hit.
+ * Ultra-fast plain-text transformer (~450ms on Cloudflare Workers AI Paid Llama-3.3-70B,
+ * with Alibaba Qwen4 free fallback) used to guarantee 100% pure target-language scripts before TTS!
+ */
+export async function runFastTextTransform(
+  env: EnvBindings,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<string> {
+  // 1) Cloudflare Workers AI Paid (~450ms!)
+  try {
+    const res = await env.AI.run(MODELS.LLM_PRIMARY as Parameters<Ai["run"]>[0], {
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      max_tokens: 420,
+      temperature: 0.2,
+    });
+    const txt = extractTextFromAiResult(res).trim();
+    if (txt) return txt;
+  } catch {
+    // Fall through to Alibaba free quota
+  }
+
+  // 2) Alibaba DashScope Free Fallback (qwen4-35b-a3b)
+  if (env.QWEN_API_KEY) {
+    try {
+      const r = await fetch(`${ALI_BASE}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.QWEN_API_KEY}` },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          model: "qwen4-35b-a3b",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          enable_thinking: false,
+          max_tokens: 420,
+          temperature: 0.2,
+          stream: false,
+        }),
+      });
+      if (r.ok) {
+        const j = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
+        const txt = (j.choices?.[0]?.message?.content || "").trim();
+        if (txt) return txt;
+      }
+    } catch {
+      // Fall through to original text
+    }
+  }
+  return "";
+}
+
+/**
+ * High-Definition Guofeng Image Generation (Exact User Priority):
+ * Tier 1 (Primary):  Cloudflare Workers Paid `@cf/black-forest-labs/flux-1-schnell` (steps=6, unlimited!)
+ * Tier 2 (Fallback): Alibaba DashScope Free `qwen-image-2.1-turbo` -> `qwen-image-2.1-pro` (1664x928 PNG -> R2)
+ * Tier 3 (Floor):    Multi-Shot Guofeng Procedural SVG
  */
 export async function runFluxGuofengImage(
   env: EnvBindings,
   prompt: string,
-  steps = 4
+  steps = 6,
+  opts: { premium?: boolean; portrait?: boolean } = {}
 ): Promise<{ bytes: Uint8Array; contentType: string; latencyMs: number; model: string }> {
   const t0 = Date.now();
+  const actualSteps = Math.max(steps, 6);
+
+  // Tier 1: Cloudflare Workers Paid Flux-1-Schnell (Fast, High-Definition, Unlimited!)
   try {
     const res = (await env.AI.run(MODELS.IMAGE_GUOFENG as Parameters<Ai["run"]>[0], {
       prompt: prompt.slice(0, 1000),
-      steps,
+      steps: actualSteps,
     })) as { image?: string } | Uint8Array | ReadableStream;
 
     if (res && typeof res === "object" && "image" in res && typeof res.image === "string") {
@@ -908,9 +1030,49 @@ export async function runFluxGuofengImage(
       };
     }
   } catch {
-    // Graceful zero-neuron Guofeng Concept Art SVG fallback (e.g. Cloudflare 4006 daily free tier limit)
+    // Fall through to Tier 2 Alibaba Qwen-Image-2.1 ONLY if Cloudflare Workers Paid Flux fails
   }
 
+  // Tier 2 (Fallback ONLY after Cloudflare Flux fails): Alibaba DashScope Free `qwen-image-2.1-turbo` -> `pro`
+  if (env.QWEN_API_KEY && opts.premium !== false) {
+    const size = opts.portrait ? "928*1664" : "1664*928";
+    for (const qImgModel of ["qwen-image-2.1-turbo", "qwen-image-2.1-pro"]) {
+      try {
+        const r = await fetch("https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.QWEN_API_KEY}` },
+          signal: AbortSignal.timeout(45000),
+          body: JSON.stringify({
+            model: qImgModel,
+            input: { messages: [{ role: "user", content: [{ text: prompt.slice(0, 750) }] }] },
+            parameters: { size, watermark: false },
+          }),
+        });
+        if (!r.ok) continue;
+        const j = (await r.json()) as {
+          output?: { choices?: Array<{ message?: { content?: Array<{ image?: string }> } }> };
+        };
+        const imgUrl = j.output?.choices?.[0]?.message?.content?.find((c) => c.image)?.image;
+        if (!imgUrl) continue;
+        const dl = await fetch(imgUrl, { signal: AbortSignal.timeout(20000) });
+        if (!dl.ok) continue;
+        const arr = new Uint8Array(await dl.arrayBuffer());
+        if (arr.byteLength > 1000) {
+          const isPng = arr[0] === 0x89 && arr[1] === 0x50;
+          return {
+            bytes: arr,
+            contentType: isPng ? "image/png" : "image/jpeg",
+            latencyMs: Date.now() - t0,
+            model: `alibaba/${qImgModel}`,
+          };
+        }
+      } catch {
+        // try next Qwen image model
+      }
+    }
+  }
+
+  // Tier 3: Procedural Multi-Shot Guofeng SVG
   return {
     bytes: synthesizeGuofengConceptSvg(prompt),
     contentType: "image/svg+xml",

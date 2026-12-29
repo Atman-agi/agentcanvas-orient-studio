@@ -396,6 +396,10 @@ window.OrientSwarmTheater = (function () {
   function prettyModelTag(model) {
     const m = String(model || "").toLowerCase();
     if (!m) return "DONE";
+    if (m.includes("qwen4")) return "Qwen4-Free";
+    if (m.includes("glm-5")) return "GLM-5.4";
+    if (m.includes("kimi")) return "Kimi-K3.1";
+    if (m.includes("qwen-image")) return "Qwen-Image-2.1";
     if (m.includes("deepseek")) return "DeepSeek-V3";
     if (m.includes("llama-guard")) return "Llama Guard 3";
     if (m.includes("llama-3.3")) return "Llama-3.3-70B";

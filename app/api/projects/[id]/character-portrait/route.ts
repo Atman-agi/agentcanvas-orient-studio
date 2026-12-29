@@ -29,7 +29,7 @@ export async function POST(
       GUOFENG_STYLE_PROMPTS[ws.project.guofeng_style] || GUOFENG_STYLE_PROMPTS.lingnan_neon_guofeng;
     const prompt = `Masterpiece Chinese Guofeng character concept art portrait (3/4 studio turnaround view) for ${char.name} (${char.role}), crisp facial features, detailed traditional attire: ${char.visual_dna}. Style: ${stylePreset.prompt}. Clean atmospheric museum lighting, centered hero portrait, no text, no watermark.`;
 
-    const img = await runFluxGuofengImage(env, prompt, 4);
+    const img = await runFluxGuofengImage(env, prompt, 4, { premium: true, portrait: true });
     const ext = img.contentType.includes("svg") ? "svg" : img.contentType === "image/png" ? "png" : "jpg";
     const hash = (await sha256Hex(`${id}|${char.name}|${ws.project.guofeng_style}|v3`)).slice(0, 10);
     const r2Key = `characters/${id}/char-${idx}-${hash}.${ext}`;

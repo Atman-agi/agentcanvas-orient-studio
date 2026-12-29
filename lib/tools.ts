@@ -391,6 +391,7 @@ Return strictly valid JSON with keys:
       maxTokens: 1600,
       temperature: 0.45,
       keySlot: "narrative",
+      lane: "worldview",
       onProgress: params.onProgress,
       fallbackBuilder: () => ({
         name_zh: targetName,
@@ -733,6 +734,7 @@ Write 3 crisp, cinematic scenes rich in cultural motifs and emotional punch.`;
     maxTokens: 2300,
     temperature: 0.6,
     keySlot: "narrative",
+    lane: "script",
     onProgress: params.onProgress,
     fallbackBuilder: () => {
       const lead = params.worldview.characters[0] || { name: "林清远", role: "主角", personality: "坚定温润" };
@@ -1026,6 +1028,7 @@ Produce ${count} cohesive, filmable storyboard shots.`,
       maxTokens: 2000,
       temperature: 0.45,
       keySlot: "director",
+      lane: "storyboard",
       onProgress: params.onProgress,
       fallbackBuilder: () => {
         const lead = params.worldview.characters[0];
@@ -1217,13 +1220,15 @@ export async function toolGuofengVisualStudio(
 
   // Render shots in parallel batches of 2 so Workers CPU & subrequest timing stay super crisp
   const updated: StoryboardShot[] = [];
+  const usedImageModels = new Set<string>();
   for (let i = 0; i < shots.length; i += 2) {
     const batch = shots.slice(i, i + 2);
     const resultsBatch = await Promise.all(
       batch.map(async (shot) => {
         try {
           const richPrompt = `Shot ${shot.shot_number} (${shot.shot_size}): ${shot.visual_prompt_en}`;
-          const img = await runFluxGuofengImage(env, richPrompt, 4);
+          const img = await runFluxGuofengImage(env, richPrompt, 4, { premium: true });
+          usedImageModels.add(img.model);
           const ext = img.contentType.includes("svg") ? "svg" : img.contentType === "image/png" ? "png" : "jpg";
           const r2Key = `visuals/${params.project_id}/${shot.id}-v2.${ext}`;
           await env.R2.put(r2Key, img.bytes, {
@@ -1302,7 +1307,7 @@ export async function toolGuofengVisualStudio(
     rendered_shots: updated,
     average_consistency: avgConsistency,
     meets_threshold_75: avgConsistency >= 75,
-    model_used: MODELS.IMAGE_GUOFENG,
+    model_used: usedImageModels.size ? Array.from(usedImageModels).join(" + ") : MODELS.IMAGE_GUOFENG,
   };
 }
 
@@ -1388,6 +1393,7 @@ Provide the full cultural translation + at least 3-5 rich Cultural Allusion Anno
       maxTokens: 2100,
       temperature: 0.45,
       keySlot: "narrative",
+      lane: "translate",
       onProgress: params.onProgress,
       fallbackBuilder: () => {
         const isPt = params.target_lang === "pt";
@@ -1586,6 +1592,7 @@ ${params.episode.script_markdown.slice(0, 2400)}`,
       maxTokens: 1700,
       temperature: 0.3,
       keySlot: "director",
+      lane: "compliance",
       onProgress: params.onProgress,
       fallbackBuilder: () => ({
         ip_classification: params.worldview.ip_license_type,
@@ -1781,6 +1788,7 @@ Provide 4 tailored distribution_channels (covering global streaming/short-video,
       maxTokens: 1700,
       temperature: 0.45,
       keySlot: "director",
+      lane: "commercial",
       onProgress: params.onProgress,
       fallbackBuilder: () => ({
         commercial_readiness_score: 94,

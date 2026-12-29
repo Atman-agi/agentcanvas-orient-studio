@@ -1592,7 +1592,8 @@ async function playFullEpisodeVoiceover(lang, forceMultiVoice = true) {
       .catch(() => {});
 
     bar.style.display = "block";
-    label.textContent = `🎭 [${i + 1}/${segments.length}] ${seg.character} · ${res.voice_label || res.voice} · ${langLabel} (${res.duration_sec}s)`;
+    const spokenPreview = res.spoken_text ? ` 「${res.spoken_text.slice(0, 32)}${res.spoken_text.length > 32 ? "..." : ""}」` : "";
+    label.textContent = `🎭 [${i + 1}/${segments.length}] ${seg.character} · ${res.voice_label || res.voice} · ${langLabel} (${res.duration_sec}s)${spokenPreview}`;
     dl.href = res.audio_url;
     dl.download = `AgentCanvas_${lang}_line${i + 1}.wav`;
     player.src = res.audio_url;
@@ -1709,6 +1710,10 @@ async function runAnimaticPlay(recordWebm = false) {
                 }),
               });
               shotVoiceUrls[idx] = res.audio_url;
+              // Replace subtitle caption with exact language-verified `spoken_text` so audio & subtitle match 100% character-for-character!
+              if (res.spoken_text) {
+                shotCaptions[idx] = res.spoken_text;
+              }
             } catch {
               shotVoiceUrls[idx] = null;
             }

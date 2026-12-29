@@ -11,7 +11,6 @@ export async function GET() {
       env.DB.prepare("SELECT COUNT(*) as c FROM agent_traces").first<{ c: number }>(),
     ]);
 
-    // Quick KV ping
     await env.KV.put("health:ping", new Date().toISOString(), { expirationTtl: 120 });
 
     return Response.json({
@@ -24,11 +23,16 @@ export async function GET() {
         kv: { status: "connected" },
         r2: { status: "bound", bucket: "agentcanvas-orient-assets" },
         llm_primary: {
-          provider: env.DEEPSEEK_API_KEY || env.DEEPSEEK_API_KEY_2 ? "DeepSeek Dual-Key Parallel Pool" : "Cloudflare Workers AI",
-          model: env.DEEPSEEK_API_KEY || env.DEEPSEEK_API_KEY_2 ? (env.DEEPSEEK_MODEL || MODELS.DEEPSEEK_PRIMARY) : MODELS.LLM_PRIMARY,
+          provider: "DeepSeek Dual-Key + Cloudflare Workers Paid (Fallback: Alibaba Free 6-Model Pool)",
+          model: env.DEEPSEEK_MODEL || MODELS.DEEPSEEK_PRIMARY,
           configured: Boolean(env.DEEPSEEK_API_KEY || env.DEEPSEEK_API_KEY_2),
           keys_active: [env.DEEPSEEK_API_KEY, env.DEEPSEEK_API_KEY_2].filter(Boolean).length,
-          fallback: MODELS.LLM_PRIMARY,
+          fallback_cf_paid: MODELS.LLM_PRIMARY,
+          fallback_alibaba_free: ["qwen4-max", "glm-5.4", "kimi-k3.1-pro", "deepseek-v4.1-flash-1214", "qwen4-35b-a3b"],
+        },
+        image_gen: {
+          primary: "Cloudflare Workers Paid (@cf/black-forest-labs/flux-1-schnell)",
+          fallback_alibaba_free: ["qwen-image-2.1-turbo", "qwen-image-2.1-pro"],
         },
         voice_audio: {
           provider: env.QWEN_API_KEY ? "Alibaba DashScope Qwen-Audio 3.1" : "Browser Web Speech",
