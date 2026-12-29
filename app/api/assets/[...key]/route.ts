@@ -18,7 +18,16 @@ export async function GET(
     const headers = new Headers();
     obj.writeHttpMetadata(headers);
     if (!headers.get("Content-Type")) {
-      headers.set("Content-Type", objectKey.endsWith(".png") ? "image/png" : "application/octet-stream");
+      const ct = objectKey.endsWith(".svg")
+        ? "image/svg+xml; charset=utf-8"
+        : objectKey.endsWith(".png")
+          ? "image/png"
+          : objectKey.endsWith(".jpg") || objectKey.endsWith(".jpeg")
+            ? "image/jpeg"
+            : objectKey.endsWith(".wav")
+              ? "audio/wav"
+              : "application/octet-stream";
+      headers.set("Content-Type", ct);
     }
     headers.set("ETag", obj.httpEtag);
     headers.set("Cache-Control", "public, max-age=31536000, immutable");

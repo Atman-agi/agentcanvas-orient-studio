@@ -30,7 +30,7 @@ export async function POST(
     const prompt = `Masterpiece Chinese Guofeng character concept art portrait (3/4 studio turnaround view), crisp facial features, detailed traditional attire: ${char.visual_dna}. Style: ${stylePreset.prompt}. Clean atmospheric museum lighting, centered hero portrait, no text, no watermark.`;
 
     const img = await runFluxGuofengImage(env, prompt, 4);
-    const ext = img.contentType === "image/png" ? "png" : "jpg";
+    const ext = img.contentType.includes("svg") ? "svg" : img.contentType === "image/png" ? "png" : "jpg";
     const hash = (await sha256Hex(`${id}|${char.name}|${ws.project.guofeng_style}`)).slice(0, 10);
     const r2Key = `characters/${id}/char-${idx}-${hash}.${ext}`;
 

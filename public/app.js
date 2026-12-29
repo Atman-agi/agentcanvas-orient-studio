@@ -456,7 +456,12 @@ async function bootstrap() {
     updateMcpPayloadTemplate();
 
     if (state.projects.length > 0) {
-      await loadProject(state.projects[0].id);
+      // Auto-select the richest flagship completed project (real visuals + >=75% consistency + compliance)
+      const flagship =
+        state.projects.find((p) => Number(p.consistency_score) >= 90 && Number(p.safety_score) >= 90) ||
+        state.projects.find((p) => Number(p.consistency_score) >= 75) ||
+        state.projects[0];
+      await loadProject(flagship.id);
     }
   } catch (err) {
     $("#edge-status-text").textContent = "Edge 初始化中...";

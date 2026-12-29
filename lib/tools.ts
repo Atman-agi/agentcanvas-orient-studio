@@ -1017,7 +1017,7 @@ export async function toolGuofengVisualStudio(
       batch.map(async (shot) => {
         try {
           const img = await runFluxGuofengImage(env, shot.visual_prompt_en, 4);
-          const ext = img.contentType === "image/png" ? "png" : "jpg";
+          const ext = img.contentType.includes("svg") ? "svg" : img.contentType === "image/png" ? "png" : "jpg";
           const r2Key = `visuals/${params.project_id}/${shot.id}.${ext}`;
           await env.R2.put(r2Key, img.bytes, {
             httpMetadata: { contentType: img.contentType, cacheControl: "public, max-age=31536000" },
