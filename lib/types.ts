@@ -177,8 +177,58 @@ export interface StoryboardShot {
   props_vfx: string;
   r2_image_key?: string | null;
   image_url?: string | null;
+  r2_video_key?: string | null;
+  video_url?: string | null;
+  video_model?: string | null;
   consistency_score: number;
   consistency_notes?: string | null;
+}
+
+export interface PresentationSlide {
+  slide_number: number;
+  layout:
+    | "cover"
+    | "two_col"
+    | "characters"
+    | "citations"
+    | "script_arc"
+    | "storyboard_gallery"
+    | "multilingual"
+    | "compliance"
+    | "commercial"
+    | "harness_arch"
+    | "interactive_qa";
+  kicker: string;
+  title: string;
+  subtitle: string;
+  theme: "dark" | "paper";
+  hero_image?: string | null;
+  bullets?: Array<{ heading: string; detail: string; metric?: string }>;
+  quotes?: Array<{ speaker: string; zh: string; alt?: string }>;
+  cards?: Array<{
+    badge?: string;
+    title: string;
+    subtitle?: string;
+    body: string;
+    image_url?: string | null;
+    video_url?: string | null;
+    meta?: string;
+  }>;
+  table?: { headers: string[]; rows: string[][] };
+  palette?: string[];
+  speaker_notes: string;
+}
+
+export interface PresentationDeck {
+  id: string;
+  project_id: string;
+  episode_id: string;
+  title_zh: string;
+  title_en: string;
+  total_slides: number;
+  generated_by: string;
+  slides: PresentationSlide[];
+  created_at: string;
 }
 
 export interface CulturalAllusion {

@@ -17,7 +17,37 @@ window.OrientAnimatic = (function () {
   let isPaused = false;
   let soundtrackSession = null;
   let activeSources = [];
+  let activeVideos = [];
   let currentPlaybackState = null;
+
+  function loadVideo(url) {
+    if (!url) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      v.crossOrigin = "anonymous";
+      v.muted = true;
+      v.playsInline = true;
+      v.loop = true;
+      v.preload = "auto";
+      let done = false;
+      const finish = (val) => {
+        if (done) return;
+        done = true;
+        resolve(val);
+      };
+      const timer = setTimeout(() => finish(null), 9000);
+      v.onloadeddata = () => {
+        clearTimeout(timer);
+        finish(v);
+      };
+      v.onerror = () => {
+        clearTimeout(timer);
+        finish(null);
+      };
+      v.src = url;
+      try { v.load(); } catch {}
+    });
+  }
 
   function loadImage(url) {
     return new Promise((resolve) => {
@@ -148,9 +178,11 @@ window.OrientAnimatic = (function () {
     });
   }
 
-  function drawCoverImage(ctx, img, w, h, scale, dx, dy, rotRad = 0) {
-    if (!img) return;
-    const imgRatio = (img.naturalWidth || img.width || 16) / (img.naturalHeight || img.height || 9);
+  function drawCoverImage(ctx, media, w, h, scale, dx, dy, rotRad = 0) {
+    if (!media) return;
+    const mw = media.videoWidth || media.naturalWidth || media.width || 16;
+    const mh = media.videoHeight || media.naturalHeight || media.height || 9;
+    const imgRatio = mw / Math.max(1, mh);
     const boxRatio = w / h;
     let drawW, drawH;
     if (imgRatio > boxRatio) {
@@ -163,7 +195,7 @@ window.OrientAnimatic = (function () {
     ctx.save();
     ctx.translate(w / 2 + dx, h / 2 + dy);
     if (rotRad) ctx.rotate(rotRad);
-    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.drawImage(media, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
   }
 
@@ -403,6 +435,8 @@ window.OrientAnimatic = (function () {
     if (soundtrackSession) { try { soundtrackSession.stop(); } catch {} soundtrackSession = null; }
     for (const src of activeSources) { try { src.stop(); } catch {} }
     activeSources = [];
+    for (const v of activeVideos) { try { v.pause(); v.src = ""; } catch {} }
+    activeVideos = [];
     if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch {} }
     if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
   }
@@ -411,9 +445,11 @@ window.OrientAnimatic = (function () {
     if (!audioCtx || !isPlaying) return false;
     if (isPaused) {
       await audioCtx.resume().catch(() => {});
+      for (const v of activeVideos) { if (v && v.dataset.active === "1") v.play().catch(() => {}); }
       isPaused = false;
     } else {
       await audioCtx.suspend().catch(() => {});
+      for (const v of activeVideos) { if (v) try { v.pause(); } catch {} }
       isPaused = true;
     }
     return isPaused;
@@ -448,6 +484,8 @@ window.OrientAnimatic = (function () {
     const H = (canvas.height = 720);
 
     const imgs = await Promise.all(validShots.map((s) => loadImage(s.image_url)));
+    const videos = await Promise.all(validShots.map((s) => loadVideo(s.video_url || null)));
+    activeVideos = videos.filter(Boolean);
 
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
@@ -664,10 +702,24 @@ window.OrientAnimatic = (function () {
         const shotProg = Math.min(1, rel / seg.dur);
         const shot = validShots[seg.index];
         const img = imgs[seg.index];
+        const vid = videos[seg.index];
         const prevImg = seg.index > 0 ? imgs[seg.index - 1] : null;
+        const hasRealVideo = Boolean(vid && vid.readyState >= 2);
 
         if (lastReportedShot !== seg.shotNumber) {
           lastReportedShot = seg.shotNumber;
+          // Activate real MP4 video for this shot & pause inactive ones cleanly
+          videos.forEach((v, vIdx) => {
+            if (!v) return;
+            if (vIdx === seg.index) {
+              v.dataset.active = "1";
+              try { v.currentTime = 0; } catch {}
+              if (!isPaused) v.play().catch(() => {});
+            } else {
+              v.dataset.active = "0";
+              try { v.pause(); } catch {}
+            }
+          });
           onShotChange?.(seg.shotNumber, seg);
         }
 
@@ -678,21 +730,25 @@ window.OrientAnimatic = (function () {
 
         const cam = compute25DCamera(seg.cameraRig, shotProg, timeSec);
 
-        // === 2.5D MULTI-PLANE RENDERING ===
-        // Plane 0: Soft atmospheric background bleed (slower 0.55x parallax!)
-        ctx.save();
-        if (ctx.filter !== undefined) ctx.filter = "blur(10px) brightness(0.65)";
-        drawCoverImage(ctx, img, W, H, cam.scale * 1.08, cam.dx * 0.45, cam.dy * 0.45, 0);
-        ctx.restore();
+        // === REAL AI MP4 VIDEO OR 2.5D MULTI-PLANE RENDERING ===
+        if (hasRealVideo) {
+          drawCoverImage(ctx, vid, W, H, 1.02, 0, 0, 0);
+        } else {
+          // Plane 0: Soft atmospheric background bleed (slower 0.45x parallax!)
+          ctx.save();
+          if (ctx.filter !== undefined) ctx.filter = "blur(10px) brightness(0.65)";
+          drawCoverImage(ctx, img, W, H, cam.scale * 1.08, cam.dx * 0.45, cam.dy * 0.45, 0);
+          ctx.restore();
 
-        // Plane 1: Crisp 16:9 Hero Subject Plate with organic breathing camera & subtle rack-focus bloom!
-        ctx.save();
-        if (seg.cameraRig?.rackFocus && rel < 450 && ctx.filter !== undefined) {
-          const blurPx = ((1 - rel / 450) * 3.5).toFixed(1);
-          ctx.filter = `blur(${blurPx}px)`;
+          // Plane 1: Crisp 16:9 Hero Subject Plate with organic breathing camera & subtle rack-focus bloom!
+          ctx.save();
+          if (seg.cameraRig?.rackFocus && rel < 450 && ctx.filter !== undefined) {
+            const blurPx = ((1 - rel / 450) * 3.5).toFixed(1);
+            ctx.filter = `blur(${blurPx}px)`;
+          }
+          drawCoverImage(ctx, img, W, H, cam.scale, cam.dx, cam.dy, cam.rot);
+          ctx.restore();
         }
-        drawCoverImage(ctx, img, W, H, cam.scale, cam.dx, cam.dy, cam.rot);
-        ctx.restore();
 
         // Artistic Cross-Dissolve / Ink-Wash Reveal Wipe from previous shot (first 620ms — zero black blink!)
         if (prevImg && rel < 620) {
@@ -752,9 +808,9 @@ window.OrientAnimatic = (function () {
           32
         );
         ctx.textAlign = "right";
-        ctx.fillStyle = "#8ee3d5";
+        ctx.fillStyle = hasRealVideo ? "#6ee7b7" : "#8ee3d5";
         ctx.fillText(
-          `2.5D IR SYNC ${(seg.dur / 1000).toFixed(1)}s  |  ${recordWebm ? "● REC 720P 6Mbps" : "0ms DRIFT"}`,
+          `${hasRealVideo ? "REAL AI MP4" : "2.5D IR SYNC"} ${(seg.dur / 1000).toFixed(1)}s  |  ${recordWebm ? "● REC 720P 6Mbps" : "0ms DRIFT"}`,
           W - 26,
           32
         );

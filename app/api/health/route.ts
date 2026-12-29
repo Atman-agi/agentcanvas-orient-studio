@@ -35,6 +35,10 @@ export async function GET() {
           backup_cf_paid: MODELS.IMAGE_GUOFENG,
           fallback_alibaba_free: ["qwen-image-2.1-turbo", "qwen-image-2.1-pro"],
         },
+        video_gen: {
+          primary_cheapest: "Cloudflare AI Video Cascade (pruna/p-video $0.005/s -> minimax/h3-lite $0.0125/s -> pixverse/v6 $0.035/s -> alibaba/wan-3.0 $0.05/s)",
+          endpoint: "/api/projects/:id/videos",
+        },
         media_harness: {
           package: "@orientcanvas/media-harness",
           version: "1.0.0",

@@ -181,7 +181,8 @@
                 <p id="active-project-subtitle" class="cinema-sub"></p>
               </div>
               <div class="cinema-cta-group">
-                <button class="btn-cinema-play" id="btn-open-animatic">▶ <span data-i18n="btn_animatic">播放 2.5D 互动大片</span></button>
+                <button class="btn-cinema-play" id="btn-open-animatic">▶ <span data-i18n="btn_animatic">播放互动大片</span></button>
+                <button class="btn-cinema-slides" id="btn-open-slides">📊 <span data-i18n="btn_slides">播放幻灯片</span></button>
                 <button class="btn-cinema-rec" id="btn-quick-webm">🎥 <span data-i18n="btn_export_webm">导出 720p .WebM</span></button>
                 <button class="btn-cinema-ir" id="btn-export-ir" title="导出开放标准 MediaTimelineIR v1.0 JSON">📐 Timeline IR</button>
               </div>
@@ -440,9 +441,11 @@
                 <p class="small-muted" data-i18n="sb_desc">通过锁定角色视觉 DNA 与国风美学提示词，实时生成高清国风分镜并持久化归档，同步执行跨场景角色一致性核验。</p>
               </div>
               <div class="btn-row">
-                <button class="btn-jade-sm" id="btn-sb-animatic">▶ 播放动态预告片</button>
-                <button class="btn-seal-sm" id="btn-render-all-visuals">🎨 <span data-i18n="btn_render_all">渲染全部分镜国风视觉</span></button>
-                <button class="btn-outline-sm" id="btn-regen-storyboard">🎬 <span data-i18n="btn_regen_sb">重新设计镜头分镜</span></button>
+                <button class="btn-jade-sm" id="btn-sb-animatic">▶ 播放互动大片</button>
+                <button class="btn-outline-sm" id="btn-sb-slides">📊 播放幻灯片</button>
+                <button class="btn-seal-sm" id="btn-render-all-videos" title="调用 Cloudflare 低价图生视频模型 (Pruna $0.005/s -> MiniMax -> PixVerse) 将分镜转为真动态 MP4">🎬 生成真 AI 视频 (MP4)</button>
+                <button class="btn-outline-sm" id="btn-render-all-visuals">🎨 <span data-i18n="btn_render_all">渲染 16:9 分镜画作</span></button>
+                <button class="btn-outline-sm" id="btn-regen-storyboard">📐 <span data-i18n="btn_regen_sb">重设镜头</span></button>
               </div>
             </div>
             <div id="consistency-filmstrip" class="consistency-filmstrip" style="display:none;"></div>
@@ -733,6 +736,7 @@ const { record, timelineIr } = await kernel.run({
         <div class="btn-row" style="margin:0;gap:6px;">
           <button id="btn-animatic-pause" class="btn-outline-sm" style="background:#1c2b40;color:#f5d790;border-color:rgba(245,215,144,0.35);">⏸ 暂停</button>
           <button id="btn-animatic-play" class="btn-jade-sm">▶ 重播</button>
+          <button id="btn-animatic-gen-video" class="btn-outline-sm" style="background:rgba(184,51,42,0.32);color:#ffd5cc;border-color:rgba(245,158,144,0.45);" title="用低价图生视频模型把当前分镜转为真动态 MP4">🎬 生成真 AI 视频</button>
           <button id="btn-animatic-branch" class="btn-outline-sm" style="background:rgba(27,107,96,0.28);color:#8ee3d5;border-color:rgba(142,227,213,0.4);">🌿 互动剧情抉择</button>
           <button id="btn-animatic-webm" class="btn-seal-sm">🎥 导出 720p .WebM</button>
           <button id="btn-animatic-ir" class="btn-outline-sm" style="background:#1c2b40;color:#dbe4f3;border-color:rgba(255,255,255,0.2);">📐 IR</button>
@@ -808,6 +812,46 @@ const { record, timelineIr } = await kernel.run({
         <div class="progress-track"><div id="animatic-progress-bar" class="progress-fill"></div></div>
         <span id="animatic-time" class="theater-time">00:00 / 00:00</span>
       </div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE 12-SLIDE PRESENTATION SCREENING THEATER MODAL -->
+  <div id="slides-modal" class="lightbox" role="dialog" aria-modal="true">
+    <div id="slides-shell" class="slides-shell">
+      <div class="slides-topbar">
+        <div class="slides-top-left">
+          <span class="slides-badge">ORIENTCANVAS KEYNOTE · 12-SLIDE DECK</span>
+          <span id="slides-counter" class="slides-counter">第 1 / 12 页</span>
+        </div>
+        <div class="slides-top-actions">
+          <select id="slide-voice-lang" class="voice-select mixer-sel" title="语音讲解语种">
+            <option value="zh">🇨🇳 普通话讲解</option>
+            <option value="yue_hk">🇭🇰 港式粤语讲解</option>
+            <option value="en">🇬🇧 English Narrator</option>
+          </select>
+          <button type="button" id="btn-slide-narrate" class="btn-jade-sm">🎙️ 语音讲解本页</button>
+          <button type="button" id="btn-slide-autoplay" class="btn-outline-sm slide-ctrl-btn">▶ 自动放映</button>
+          <button type="button" id="btn-slide-notes" class="btn-outline-sm slide-ctrl-btn">📝 讲稿</button>
+          <button type="button" id="btn-slide-regen" class="btn-outline-sm slide-ctrl-btn" title="基于最新项目资产重新深度生成 12 页幻灯片">✨ 重生成</button>
+          <button type="button" id="btn-slide-fs" class="btn-outline-sm slide-ctrl-btn">⛶ 全屏</button>
+          <button type="button" id="btn-slide-close" class="btn-seal-sm">✕ 退出放映</button>
+        </div>
+      </div>
+
+      <div class="slides-progress-bar"><div id="slides-progress-fill" class="slides-progress-fill"></div></div>
+
+      <div class="slides-main">
+        <button type="button" id="btn-slide-prev" class="slide-nav-arrow prev" title="上一页 (←)">‹</button>
+        <div id="slides-stage" class="slides-stage"></div>
+        <button type="button" id="btn-slide-next" class="slide-nav-arrow next" title="下一页 (→ / Space)">›</button>
+      </div>
+
+      <div id="slides-notes-panel" class="slides-notes-panel" style="display:none;">
+        <strong>🎙️ 演讲者讲稿 / 课堂导览词：</strong>
+        <span id="slides-notes-text"></span>
+      </div>
+
+      <div id="slides-filmstrip" class="slides-filmstrip"></div>
     </div>
   </div>
 
@@ -907,6 +951,7 @@ const { record, timelineIr } = await kernel.run({
 
   <script src="/swarm-theater.js"></script>
   <script src="/soundtrack.js"></script>
+  <script src="/slides.js"></script>
   <script src="/animatic.js"></script>
   <script src="/app.js"></script>
 </body>

@@ -185,6 +185,7 @@ export function rowToEpisode(row: Record<string, unknown>): EpisodeRecord {
 
 export function rowToShot(row: Record<string, unknown>): StoryboardShot {
   const key = row.r2_image_key ? String(row.r2_image_key) : null;
+  const vKey = row.r2_video_key ? String(row.r2_video_key) : null;
   return {
     id: String(row.id),
     project_id: String(row.project_id),
@@ -204,6 +205,9 @@ export function rowToShot(row: Record<string, unknown>): StoryboardShot {
     props_vfx: String(row.props_vfx ?? ""),
     r2_image_key: key,
     image_url: key ? `/api/assets/${key}` : null,
+    r2_video_key: vKey,
+    video_url: vKey ? `/api/assets/${vKey}` : null,
+    video_model: row.video_model ? String(row.video_model) : null,
     consistency_score: Number(row.consistency_score) || 0,
     consistency_notes: row.consistency_notes ? String(row.consistency_notes) : null,
   };

@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS storyboard_shots (
   duration_sec INTEGER NOT NULL DEFAULT 6,
   props_vfx TEXT,
   r2_image_key TEXT,
+  r2_video_key TEXT,
+  video_model TEXT,
   consistency_score REAL DEFAULT 0,
   consistency_notes TEXT,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -181,3 +183,12 @@ CREATE TABLE IF NOT EXISTS harness_checkpoints (
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_harness_cp_run ON harness_checkpoints(run_id, wave_index);
+
+CREATE TABLE IF NOT EXISTS presentation_decks (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  episode_id TEXT NOT NULL,
+  deck_json TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_decks_project ON presentation_decks(project_id, episode_id);

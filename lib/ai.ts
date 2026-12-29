@@ -10,6 +10,10 @@ export const MODELS = {
   IMAGE_CINEMA_16_9: "@cf/leonardo/lucid-origin",
   IMAGE_FLUX2_REF: "@cf/black-forest-labs/flux-2-klein-9b",
   IMAGE_GUOFENG: "@cf/black-forest-labs/flux-1-schnell",
+  VIDEO_CHEAPEST: "pruna/p-video",
+  VIDEO_FALLBACK_1: "minimax/h3-lite",
+  VIDEO_FALLBACK_2: "pixverse/v6",
+  VIDEO_FALLBACK_3: "alibaba/wan-3.0",
   SAFETY_GUARD: "@cf/meta/llama-guard-3-8b",
   VISION_CONSISTENCY: "@cf/meta/llama-3.2-11b-vision-instruct",
 } as const;
@@ -1193,6 +1197,188 @@ export async function runFluxGuofengImage(
     latencyMs: Date.now() - t0,
     model: "orientcanvas-guofeng-vector-engine",
   };
+}
+
+function extractVideoUrlFromResponse(res: unknown): string | null {
+  if (!res || typeof res !== "object") return null;
+  const o = res as Record<string, any>;
+  const candidates = [
+    o.result?.video,
+    o.result?.video_url,
+    o.result?.url,
+    o.video,
+    o.video_url,
+    o.url,
+    o.output?.video,
+    o.output?.video_url,
+    Array.isArray(o.data) ? o.data[0]?.url || o.data[0]?.video : null,
+  ];
+  for (const c of candidates) {
+    if (typeof c === "string" && /^https?:\/\//i.test(c)) return c;
+  }
+  return null;
+}
+
+/**
+ * Cheapest-First Real AI Image-to-Video / Text-to-Video Engine on Cloudflare Workers AI:
+ *   Tier 1: `pruna/p-video`      ($0.005/s 720p Draft -> ~$0.025 per 5s real AI clip!)
+ *   Tier 2: `minimax/h3-lite`    ($0.0125/s 480P      -> ~$0.062 per 5s real AI clip!)
+ *   Tier 3: `pixverse/v6`        ($0.035/s 540p I2V   -> ~$0.175 per 5s real AI clip!)
+ *   Tier 4: `alibaba/wan-3.0`    ($0.05/s 480P        -> ~$0.25 per 5s real AI clip!)
+ */
+export async function runCloudflareAiVideo(
+  env: EnvBindings,
+  opts: {
+    prompt: string;
+    imageUrl?: string;
+    imageDataUri?: string;
+    duration?: number;
+    preferModel?: string;
+  }
+): Promise<{
+  bytes: Uint8Array;
+  contentType: string;
+  model: string;
+  latencyMs: number;
+  estimatedCostUsd: number;
+}> {
+  const t0 = Date.now();
+  const duration = Math.max(4, Math.min(8, Math.round(opts.duration || 5)));
+  const motionPrompt = `${opts.prompt.slice(0, 620)}, smooth natural cinematic motion, expressive subtle character movement, flowing silk garments, realistic lighting shift, 16:9 film cinematography, no text, no watermark`;
+
+  const allTiers: Array<{
+    id: string;
+    costPerSec: number;
+    buildPayload: () => Record<string, unknown>;
+  }> = [
+    {
+      id: MODELS.VIDEO_CHEAPEST, // pruna/p-video ($0.005/s draft 720p!)
+      costPerSec: 0.005,
+      buildPayload: () => ({
+        prompt: motionPrompt,
+        ...(opts.imageUrl ? { image: opts.imageUrl } : opts.imageDataUri ? { image: opts.imageDataUri } : {}),
+        duration,
+        resolution: "720p",
+        aspect_ratio: "16:9",
+        draft: true,
+      }),
+    },
+    {
+      id: MODELS.VIDEO_FALLBACK_1, // minimax/h3-lite ($0.0125/s 480P!)
+      costPerSec: 0.0125,
+      buildPayload: () => {
+        const content: Array<Record<string, unknown>> = [];
+        if (opts.imageUrl) {
+          content.push({ type: "image_url", image_url: { url: opts.imageUrl } });
+        } else if (opts.imageDataUri) {
+          content.push({ type: "image_url", image_url: { url: opts.imageDataUri } });
+        }
+        content.push({ type: "text", text: motionPrompt });
+        return { content, duration, ratio: "16:9", resolution: "480P" };
+      },
+    },
+    {
+      id: MODELS.VIDEO_FALLBACK_2, // pixverse/v6 ($0.035/s 540p!)
+      costPerSec: 0.035,
+      buildPayload: () => ({
+        prompt: motionPrompt,
+        ...(opts.imageDataUri ? { image: opts.imageDataUri } : opts.imageUrl ? { image: opts.imageUrl } : {}),
+        aspect_ratio: "16:9",
+        duration,
+        quality: "540p",
+        generate_audio: false,
+      }),
+    },
+    {
+      id: MODELS.VIDEO_FALLBACK_3, // alibaba/wan-3.0 ($0.05/s 480P!)
+      costPerSec: 0.05,
+      buildPayload: () => ({
+        prompt: motionPrompt,
+        resolution: "480P",
+        ratio: "16:9",
+        duration,
+      }),
+    },
+  ];
+
+  const ordered = opts.preferModel && opts.preferModel !== "auto_cheapest"
+    ? [...allTiers.filter((t) => t.id === opts.preferModel), ...allTiers.filter((t) => t.id !== opts.preferModel)]
+    : allTiers;
+
+  const errors: string[] = [];
+  for (const tier of ordered) {
+    try {
+      const res = await env.AI.run(tier.id as Parameters<Ai["run"]>[0], tier.buildPayload() as never);
+
+      // Shape 1: Direct binary Uint8Array
+      if (res instanceof Uint8Array && res.byteLength > 2000) {
+        return {
+          bytes: res,
+          contentType: "video/mp4",
+          model: tier.id,
+          latencyMs: Date.now() - t0,
+          estimatedCostUsd: Math.round(tier.costPerSec * duration * 1000) / 1000,
+        };
+      }
+
+      // Shape 2: Binary ReadableStream
+      if (res instanceof ReadableStream) {
+        const ab = await new Response(res).arrayBuffer();
+        const bytes = new Uint8Array(ab);
+        if (bytes.byteLength > 2000) {
+          return {
+            bytes,
+            contentType: "video/mp4",
+            model: tier.id,
+            latencyMs: Date.now() - t0,
+            estimatedCostUsd: Math.round(tier.costPerSec * duration * 1000) / 1000,
+          };
+        }
+      }
+
+      // Shape 3: JSON envelope containing `.mp4` URL
+      const videoUrl = extractVideoUrlFromResponse(res);
+      if (videoUrl) {
+        const dl = await fetch(videoUrl, { signal: AbortSignal.timeout(45000) });
+        if (dl.ok) {
+          const ab = await dl.arrayBuffer();
+          const bytes = new Uint8Array(ab);
+          if (bytes.byteLength > 2000) {
+            return {
+              bytes,
+              contentType: dl.headers.get("content-type") || "video/mp4",
+              model: tier.id,
+              latencyMs: Date.now() - t0,
+              estimatedCostUsd: Math.round(tier.costPerSec * duration * 1000) / 1000,
+            };
+          }
+        }
+      }
+
+      // Shape 4: Base64 video string inside JSON
+      if (res && typeof res === "object") {
+        const b64 = (res as any).video_base64 || (res as any).result?.video_base64 || (res as any).b64;
+        if (typeof b64 === "string" && b64.length > 1000) {
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return {
+            bytes,
+            contentType: "video/mp4",
+            model: tier.id,
+            latencyMs: Date.now() - t0,
+            estimatedCostUsd: Math.round(tier.costPerSec * duration * 1000) / 1000,
+          };
+        }
+      }
+
+      errors.push(`${tier.id}: unexpected response ${JSON.stringify(res).slice(0, 140)}`);
+    } catch (err) {
+      errors.push(`${tier.id}: ${err instanceof Error ? err.message.slice(0, 160) : String(err)}`);
+    }
+  }
+
+  throw new Error(`Cloudflare AI video models unavailable: ${errors.join(" | ")}`);
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {

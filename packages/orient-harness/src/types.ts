@@ -148,6 +148,8 @@ export interface VideoShotIR {
   shotNumber: number;
   sceneHeading: string;
   imageUrl: string;
+  videoUrl?: string | null;
+  videoModel?: string | null;
   durationSec: number;
   speaker: string;
   subtitleZh: string;

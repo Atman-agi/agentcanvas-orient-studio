@@ -46,6 +46,8 @@ export interface TimelineCompileInput {
     props_vfx?: string;
     duration_sec: number;
     image_url?: string | null;
+    video_url?: string | null;
+    video_model?: string | null;
     consistency_score: number;
   }>;
   translations?: Array<{
@@ -141,6 +143,8 @@ export function compileMediaTimelineIR(input: TimelineCompileInput): MediaTimeli
         shotNumber: sh.shot_number || i + 1,
         sceneHeading: sh.scene_heading,
         imageUrl: sh.image_url || "",
+        videoUrl: sh.video_url || null,
+        videoModel: sh.video_model || null,
         durationSec: Math.max(4, Number(sh.duration_sec) || 6),
         speaker: dlg?.character || "",
         subtitleZh: subZh,

@@ -91,7 +91,8 @@ const I18N = {
     btn_kb_verify: "执行语义考证",
     proto_page_title: "@orientcanvas/media-harness v1.0 · 可开源多媒体生成智能体框架",
     proto_page_sub: "摒弃脆弱线性脚本，以声明式拓扑波次内核（Wave DAG）、闭环多模态 Critic 自愈门、持久化波次检查点、FLUX.2 多图角色参考绑定与 MediaTimelineIR v1.0 编译器驱动全模态创作。",
-    btn_animatic: "播放 2.5D 互动大片",
+    btn_animatic: "播放互动大片",
+    btn_slides: "播放幻灯片",
     btn_export_webm: "导出 720p .WebM",
     btn_drama: "多角色有声剧",
     tab_commercial: "商业估值与 ESG",
@@ -269,7 +270,8 @@ const I18N = {
     btn_kb_verify: "Verify Citations",
     proto_page_title: "@orientcanvas/media-harness v1.0 · Open-Source Multimedia Harness",
     proto_page_sub: "Framework-agnostic TypeScript Multimedia Agent Harness with Wave DAG scheduling, Closed-Loop Critic-Repair, D1 Checkpoints, FLUX.2 Multi-Ref Identity & MediaTimelineIR v1.0.",
-    btn_animatic: "Play 2.5D Interactive Film",
+    btn_animatic: "Play Interactive Film",
+    btn_slides: "Play Slide Deck",
     btn_export_webm: "Export 720p .WebM",
     btn_drama: "Multi-Voice Drama",
     tab_commercial: "Commercial & ESG",
@@ -771,9 +773,11 @@ function renderStoryboardTab(ws, ep, shots) {
     <article class="shot-card" data-shot-card="${esc(s.id)}">
       <div class="shot-visual">
         ${
-          s.image_url
-            ? `<img src="${esc(s.image_url)}" alt="Shot ${s.shot_number}" loading="lazy" />`
-            : `<div class="shot-empty">🎨 尚未渲染国风画面<br/><small>点击上方「渲染全部分镜国风视觉」或下方单镜渲染</small></div>`
+          s.video_url
+            ? `<video src="${esc(s.video_url)}" poster="${esc(s.image_url || "")}" controls muted loop playsinline></video><span class="shot-video-pill">🎬 REAL AI MP4 · ${esc(s.video_model || "Video")}</span>`
+            : s.image_url
+              ? `<img src="${esc(s.image_url)}" alt="Shot ${s.shot_number}" loading="lazy" />`
+              : `<div class="shot-empty">🎨 尚未渲染国风画面<br/><small>点击上方「渲染 16:9 分镜画作」或下方单镜渲染</small></div>`
         }
         <span class="shot-badge-tl">SHOT #${s.shot_number} · ${s.duration_sec}s</span>
         <span class="shot-badge-tr">${s.consistency_score ? `一致率 ${s.consistency_score}% ${s.consistency_score >= 75 ? "✓" : ""}` : "DNA 已锁定"}</span>
@@ -808,7 +812,8 @@ function renderStoryboardTab(ws, ep, shots) {
 
         <div class="shot-footer">
           <button class="btn-sm toggle-editor-btn" data-shot-id="${esc(s.id)}">✏️ 导演微调</button>
-          <button class="btn-sm shot-voice-btn" data-shot-text="${esc(s.dialogue_zh || s.action_zh)}">🎙️ 为此镜配音</button>
+          <button class="btn-sm shot-voice-btn" data-shot-text="${esc(s.dialogue_zh || s.action_zh)}">🎙️ 配音</button>
+          <button class="btn-sm render-one-video" data-shot-id="${esc(s.id)}" title="调用低价图生视频模型将此镜转为真动态 MP4">🎬 ${s.video_url ? "重算视频" : "图生视频"}</button>
           <button class="btn-sm render-one-shot" data-shot-id="${esc(s.id)}">🎨 ${s.r2_image_key ? "重绘" : "渲染"}</button>
         </div>
       </div>
@@ -818,6 +823,9 @@ function renderStoryboardTab(ws, ep, shots) {
 
   $$(".render-one-shot").forEach((btn) =>
     btn.addEventListener("click", () => renderVisuals([btn.dataset.shotId]))
+  );
+  $$(".render-one-video").forEach((btn) =>
+    btn.addEventListener("click", () => renderAiVideos([btn.dataset.shotId]))
   );
   $$(".toggle-editor-btn").forEach((btn) =>
     btn.addEventListener("click", () => {
@@ -1916,6 +1924,54 @@ async function loadHarnessConsole() {
   }
 }
 
+async function renderAiVideos(shotIds = null) {
+  const ws = state.activeWorkspace;
+  const ep = getActiveEpisode();
+  if (!ws || !ep) return;
+  const countLabel = shotIds?.length ? `第 ${shotIds.length} 个分镜` : "全部分镜";
+  setBusy(true, `正在调用 Cloudflare 低价真 AI 视频模型（Pruna $0.005/s → MiniMax → PixVerse）为${countLabel}生成动态 MP4...`, "AI VIDEO I2V");
+  try {
+    const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/videos`, {
+      method: "POST",
+      body: JSON.stringify({ episode_id: ep.id, shot_ids: shotIds, duration: 5, model_preference: "auto_cheapest" }),
+    });
+    if (res.workspace) {
+      state.activeWorkspace = res.workspace;
+      renderWorkspace();
+    }
+    const okItem = (res.results || []).find((r) => r.ok);
+    toast(`🎬 真 AI 视频生成完成（${res.rendered_count}/${res.total_requested} 镜 · 模型 ${okItem?.model || "Cloudflare Video"}），已存入 R2！`);
+  } catch (err) {
+    toast(`真 AI 视频生成提示：${err.message}`, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function openPresentationSlides(refresh = false) {
+  const ws = state.activeWorkspace;
+  const ep = getActiveEpisode();
+  if (!ws || !ep || !window.OrientSlideDeck) return toast("请先选择一个云端项目", true);
+  setBusy(
+    true,
+    refresh
+      ? "正在基于最新剧本、16:9 分镜、典籍考证与商业报告重新深度编译 12 页专题幻灯片..."
+      : "正在加载/生成 12 页内容详尽的互动演示幻灯片与讲稿...",
+    "SLIDE DECK COMPILER"
+  );
+  try {
+    const url = `/api/projects/${encodeURIComponent(ws.project.id)}/slides?episode_id=${encodeURIComponent(ep.id)}${refresh ? "&refresh=1" : ""}`;
+    const res = await apiJson(url, { method: refresh ? "POST" : "GET", ...(refresh ? { body: JSON.stringify({ episode_id: ep.id }) } : {}) });
+    if (!res.deck) throw new Error("未返回有效幻灯片数据");
+    window.OrientSlideDeck.open(res.deck, ws.project.id, ep.id);
+    toast(`📊 已就绪 ${res.deck.total_slides} 页高清演示幻灯片（支持键盘翻页、自动放映、全屏及 Qwen 语音讲解）！`);
+  } catch (err) {
+    toast(`幻灯片加载失败：${err.message}`, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
 async function renderVisuals(shotIds = null) {
   const ws = state.activeWorkspace;
   const ep = getActiveEpisode();
@@ -2425,6 +2481,21 @@ function wireEvents() {
   });
   $("#btn-open-animatic")?.addEventListener("click", () => openAnimaticTheater(false));
   $("#btn-sb-animatic")?.addEventListener("click", () => openAnimaticTheater(false));
+  $("#btn-open-slides")?.addEventListener("click", () => openPresentationSlides(false));
+  $("#btn-sb-slides")?.addEventListener("click", () => openPresentationSlides(false));
+  $("#btn-render-all-videos")?.addEventListener("click", () => renderAiVideos(null));
+  $("#btn-animatic-gen-video")?.addEventListener("click", async () => {
+    await renderAiVideos(null);
+    if ($("#animatic-modal")?.classList.contains("open")) runAnimaticPlay(false);
+  });
+  $("#btn-slide-prev")?.addEventListener("click", () => window.OrientSlideDeck?.prev());
+  $("#btn-slide-next")?.addEventListener("click", () => window.OrientSlideDeck?.next());
+  $("#btn-slide-autoplay")?.addEventListener("click", () => window.OrientSlideDeck?.toggleAutoPlay());
+  $("#btn-slide-notes")?.addEventListener("click", () => window.OrientSlideDeck?.toggleNotes());
+  $("#btn-slide-fs")?.addEventListener("click", () => window.OrientSlideDeck?.toggleFullscreen());
+  $("#btn-slide-close")?.addEventListener("click", () => window.OrientSlideDeck?.close());
+  $("#btn-slide-regen")?.addEventListener("click", () => openPresentationSlides(true));
+  $("#btn-slide-narrate")?.addEventListener("click", () => window.OrientSlideDeck?.narrateCurrentSlide((msg, err) => toast(msg, Boolean(err))));
   $("#btn-quick-webm")?.addEventListener("click", () => openAnimaticTheater(true));
   $("#btn-animatic-play")?.addEventListener("click", () => runAnimaticPlay(false));
   $("#btn-animatic-webm")?.addEventListener("click", () => runAnimaticPlay(true));
