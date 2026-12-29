@@ -156,3 +156,28 @@ CREATE TABLE IF NOT EXISTS commercial_reports (
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_commercial_project ON commercial_reports(project_id, created_at);
+
+CREATE TABLE IF NOT EXISTS harness_runs (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  harness_version TEXT NOT NULL,
+  pipeline_name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  current_wave INTEGER NOT NULL DEFAULT 0,
+  metrics_json TEXT NOT NULL,
+  repairs_json TEXT NOT NULL,
+  timeline_ir_json TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_harness_runs_project ON harness_runs(project_id, created_at);
+
+CREATE TABLE IF NOT EXISTS harness_checkpoints (
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  wave_index INTEGER NOT NULL,
+  completed_nodes_json TEXT NOT NULL,
+  state_snapshot_json TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_harness_cp_run ON harness_checkpoints(run_id, wave_index);

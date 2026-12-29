@@ -31,8 +31,17 @@ export async function GET() {
           fallback_alibaba_free: ["qwen4-max", "glm-5.4", "kimi-k3.1-pro", "deepseek-v4.1-flash-1214", "qwen4-35b-a3b"],
         },
         image_gen: {
-          primary: "Cloudflare Workers Paid (@cf/black-forest-labs/flux-1-schnell)",
+          primary: "Cloudflare Workers Paid 16:9 (@cf/leonardo/lucid-origin 1280x720 + @cf/black-forest-labs/flux-2-klein-9b Multi-Ref ID)",
+          backup_cf_paid: MODELS.IMAGE_GUOFENG,
           fallback_alibaba_free: ["qwen-image-2.1-turbo", "qwen-image-2.1-pro"],
+        },
+        media_harness: {
+          package: "@orientcanvas/media-harness",
+          version: "1.0.0",
+          license: "MIT",
+          endpoint: "/api/harness",
+          timeline_ir_schema: "orientcanvas.media-timeline/v1",
+          features: ["Wave DAG Kernel", "Critic-Gate-Repair Loop", "D1 Checkpointer", "FLUX.2 Multi-Ref Identity", "2.5D Cinema IR"],
         },
         voice_audio: {
           provider: env.QWEN_API_KEY ? "Alibaba DashScope Qwen-Audio 3.1" : "Browser Web Speech",

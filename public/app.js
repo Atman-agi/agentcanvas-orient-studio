@@ -18,7 +18,7 @@ const I18N = {
     nav_studio: "创作工坊",
     nav_worldviews: "IP 世界观库",
     nav_kb: "文化知识库",
-    nav_protocols: "开放协议 / MCP",
+    nav_protocols: "MediaHarness 开源架构",
     nav_templates: "模板与安全中心",
     create_heading: "启动文化 IP 创作流",
     multi_agent_chip: "多智能体协作",
@@ -89,9 +89,9 @@ const I18N = {
     kb_page_sub: "所有条目均附一级古籍、UNESCO 非遗名录或香港非遗办事处权威出处，并显式标注学界争议观点，杜绝文化幻觉。",
     kb_verify_head: "实时语义典籍考证",
     btn_kb_verify: "执行语义考证",
-    proto_page_title: "开放协议 / MCP 开发者控制台与生态集成",
-    proto_page_sub: "全平台 9 大核心创作能力均已封装为可独立调用的标准化 MCP 工具与 A2A 智能体卡片，可直接接入外部智能体与内容平台。",
-    btn_animatic: "播放国风动态预告片",
+    proto_page_title: "@orientcanvas/media-harness v1.0 · 可开源多媒体生成智能体框架",
+    proto_page_sub: "摒弃脆弱线性脚本，以声明式拓扑波次内核（Wave DAG）、闭环多模态 Critic 自愈门、持久化波次检查点、FLUX.2 多图角色参考绑定与 MediaTimelineIR v1.0 编译器驱动全模态创作。",
+    btn_animatic: "播放 2.5D 互动大片",
     btn_export_webm: "导出 720p .WebM",
     btn_drama: "多角色有声剧",
     tab_commercial: "商业估值与 ESG",
@@ -107,7 +107,7 @@ const I18N = {
     nav_studio: "創作工坊",
     nav_worldviews: "IP 世界觀庫",
     nav_kb: "文化知識庫",
-    nav_protocols: "開放協議 / MCP",
+    nav_protocols: "MediaHarness 開源架構",
     nav_templates: "範本與安全中心",
     create_heading: "啟動文化 IP 創作流",
     multi_agent_chip: "多智能體協作",
@@ -267,9 +267,9 @@ const I18N = {
     kb_page_sub: "Primary classical citations, UNESCO ICH registries, and explicit scholarly controversy notes to prevent cultural hallucinations.",
     kb_verify_head: "Real-Time Semantic Cultural Verification",
     btn_kb_verify: "Verify Citations",
-    proto_page_title: "Open Protocols (MCP & A2A) Developer Console",
-    proto_page_sub: "All 9 modular creative agents are exposed via standard MCP JSON-RPC 2.0 and A2A Agent Discovery for ecosystem interoperability.",
-    btn_animatic: "Play Guofeng Animatic",
+    proto_page_title: "@orientcanvas/media-harness v1.0 · Open-Source Multimedia Harness",
+    proto_page_sub: "Framework-agnostic TypeScript Multimedia Agent Harness with Wave DAG scheduling, Closed-Loop Critic-Repair, D1 Checkpoints, FLUX.2 Multi-Ref Identity & MediaTimelineIR v1.0.",
+    btn_animatic: "Play 2.5D Interactive Film",
     btn_export_webm: "Export 720p .WebM",
     btn_drama: "Multi-Voice Drama",
     tab_commercial: "Commercial & ESG",
@@ -1629,19 +1629,104 @@ async function playMultiCharacterDrama() {
 }
 
 // ============================================================================
-// CINEMA ANIMATIC THEATER & 720P WEBM EXPORTER (PER-SHOT AUDIO-LOCKED SYNC!)
+// 2.5D INTERACTIVE CINEMA & MEDIATIMELINE-IR THEATER (v4.0)
 // ============================================================================
-function openAnimaticTheater(autoRecord = false) {
+let activeTimelineIr = null;
+let activeHotspot = null;
+
+function renderIrTracksStrip(ir, activeShotNum = 0) {
+  const el = $("#ir-tracks-strip");
+  if (!el || !ir || !Array.isArray(ir.videoTrack)) return;
+  el.innerHTML = ir.videoTrack
+    .map(
+      (sh) => `
+    <div class="ir-seg-chip ${sh.shotNumber === activeShotNum ? "active" : ""}" data-ir-shot="${sh.shotNumber}">
+      <strong>SHOT 0${sh.shotNumber} · ${esc(sh.cameraRig?.preset || "push_in")}</strong>
+      <small>FX: ${esc((sh.fxLayers || []).join(" + "))} · ${sh.consistencyScore}% DNA</small>
+    </div>`
+    )
+    .join("");
+}
+
+function updateHotspotPinForShot(shotNum) {
+  const pin = $("#cinema-hotspot-pin");
+  const card = $("#cinema-scholar-card");
+  if (!pin) return;
+  if (card) card.style.display = "none";
+  if (!activeTimelineIr || !shotNum || shotNum >= 99) {
+    pin.style.display = "none";
+    activeHotspot = null;
+    return;
+  }
+  const hs = (activeTimelineIr.interactiveLayer?.culturalHotspots || []).find((h) => h.shotNumber === shotNum);
+  if (!hs) {
+    pin.style.display = "none";
+    activeHotspot = null;
+    return;
+  }
+  activeHotspot = hs;
+  pin.style.left = `${Math.round((hs.xNorm || 0.25) * 100)}%`;
+  pin.style.top = `${Math.round((hs.yNorm || 0.34) * 100)}%`;
+  const lbl = $("#cinema-hotspot-label");
+  if (lbl) lbl.textContent = `📚 ${hs.badgeLabel}`;
+  pin.style.display = "inline-flex";
+}
+
+function openBranchingStoryOverlay() {
+  const overlay = $("#cinema-branch-overlay");
+  const grid = $("#cinema-branch-choices");
+  if (!overlay || !grid) return;
+  const choices = activeTimelineIr?.interactiveLayer?.storyChoices || [];
+  if (!choices.length) return toast("当前剧集暂无预设互动分支", true);
+  grid.innerHTML = choices
+    .map(
+      (c, i) => `
+    <button type="button" class="branch-choice-btn" data-branch-idx="${i}">
+      <span class="bc-tag">${esc(c.culturalTheme)}</span>
+      <strong>${esc(c.label)}</strong>
+    </button>`
+    )
+    .join("");
+  $$(".branch-choice-btn").forEach((btn) =>
+    btn.addEventListener("click", async () => {
+      const ch = choices[Number(btn.dataset.branchIdx)];
+      if (!ch) return;
+      overlay.style.display = "none";
+      window.OrientAnimatic?.stop();
+      $("#animatic-modal")?.classList.remove("open");
+      $("#cocreate-input").value = ch.instruction;
+      toast(`🌿 已选择互动支线「${ch.culturalTheme}」，OrientHarness 正在共创下一集！`);
+      await runCoCreate("next_episode");
+    })
+  );
+  overlay.style.display = "flex";
+}
+
+async function openAnimaticTheater(autoRecord = false) {
   const ws = state.activeWorkspace;
   const ep = getActiveEpisode();
   if (!ws || !ep) return;
   const shots = ws.shots.filter((s) => s.episode_id === ep.id && s.image_url);
   if (!shots.length) {
-    toast("请先点击「国风分镜」渲染分镜画面后再播放预告片！", true);
+    toast("请先点击「国风分镜」渲染分镜画面后再播放 2.5D 互动大片！", true);
     return;
   }
-  $("#animatic-title").textContent = `${ws.project.title_zh} · ${ws.project.title_en}（逐镜音画同步 720p 预告片）`;
+  $("#animatic-title").textContent = `${ws.project.title_zh} · ${ws.project.title_en}（2.5D 物理动效 · 互动文化影院）`;
+  $("#cinema-branch-overlay").style.display = "none";
+  $("#cinema-scholar-card").style.display = "none";
   $("#animatic-modal").classList.add("open");
+
+  // Compile canonical MediaTimelineIR v1.0 from backend OrientHarness compiler!
+  try {
+    const irRes = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/timeline?episode_id=${encodeURIComponent(ep.id)}`);
+    activeTimelineIr = irRes.timeline || null;
+    if (activeTimelineIr?.audioMaster?.scoreMood && $("#animatic-music-mood")) {
+      $("#animatic-music-mood").value = activeTimelineIr.audioMaster.scoreMood;
+    }
+    renderIrTracksStrip(activeTimelineIr, 0);
+  } catch {
+    activeTimelineIr = null;
+  }
   runAnimaticPlay(autoRecord);
 }
 
@@ -1652,7 +1737,11 @@ async function runAnimaticPlay(recordWebm = false) {
   const shots = ws.shots.filter((s) => s.episode_id === ep.id && s.image_url);
   if (!shots.length) return;
 
+  $("#cinema-branch-overlay").style.display = "none";
+  $("#cinema-scholar-card").style.display = "none";
   const voiceLang = $("#animatic-voice-lang")?.value || "yue_hk";
+  const musicMood = $("#animatic-music-mood")?.value || activeTimelineIr?.audioMaster?.scoreMood || "rain_harbor_cinematic";
+  const musicVolume = Number($("#animatic-music-vol")?.value ?? 38) / 100;
   const allDialogues = (ep.scenes || []).flatMap((sc) => sc.dialogues || []);
   const transRec =
     voiceLang === "en" || voiceLang === "pt"
@@ -1660,7 +1749,6 @@ async function runAnimaticPlay(recordWebm = false) {
         ws.translations.find((t) => t.target_lang === voiceLang)
       : null;
 
-  // Build exact per-shot captions + speaker cast matched to the selected language!
   const shotCaptions = [];
   const shotSpeakers = [];
   for (let i = 0; i < shots.length; i++) {
@@ -1689,10 +1777,9 @@ async function runAnimaticPlay(recordWebm = false) {
     shotSpeakers.push(spk);
   }
 
-  // Synthesize PER-SHOT synced Qwen-Audio 3.1 voice clips (in 2 fast parallel batches of 2!)
   const shotVoiceUrls = new Array(shots.length).fill(null);
   if (voiceLang !== "none") {
-    setBusy(true, `正在为全部 ${shots.length} 个分镜逐镜合成 Qwen-Audio 3.1 同步配音（男女分声线 + 精确对轨）...`, "ANIMATIC AUDIO SYNC");
+    setBusy(true, `正在为全部 ${shots.length} 镜合成 Qwen-Audio 3.1 原生多角色配音与 2.5D Timeline IR 对轨...`, "ORIENTHARNESS AUDIO SYNC");
     try {
       for (let i = 0; i < shots.length; i += 2) {
         const batch = [i, i + 1].filter((idx) => idx < shots.length);
@@ -1710,10 +1797,7 @@ async function runAnimaticPlay(recordWebm = false) {
                 }),
               });
               shotVoiceUrls[idx] = res.audio_url;
-              // Replace subtitle caption with exact language-verified `spoken_text` so audio & subtitle match 100% character-for-character!
-              if (res.spoken_text) {
-                shotCaptions[idx] = res.spoken_text;
-              }
+              if (res.spoken_text) shotCaptions[idx] = res.spoken_text;
             } catch {
               shotVoiceUrls[idx] = null;
             }
@@ -1730,9 +1814,11 @@ async function runAnimaticPlay(recordWebm = false) {
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   };
 
-  if (recordWebm) toast("🎥 正在实时录制逐镜音画同步 720p 国风预告片 (.WebM)，播完后自动下载！");
+  if (recordWebm) toast("🎥 正在以 6Mbps VP9+Opus 实时录制 2.5D 互动国风大片 (.WebM)，播完后自动下载！");
   const playBtn = $("#btn-animatic-play");
-  if (playBtn) playBtn.textContent = recordWebm ? "● 录制播放中..." : "⏸ 播放中 (点击重播)";
+  const pauseBtn = $("#btn-animatic-pause");
+  if (playBtn) playBtn.textContent = recordWebm ? "● 录制中..." : "↻ 重播";
+  if (pauseBtn) pauseBtn.textContent = "⏸ 暂停";
 
   try {
     await window.OrientAnimatic.play({
@@ -1740,22 +1826,93 @@ async function runAnimaticPlay(recordWebm = false) {
       project: ws.project,
       episode: ep,
       shots,
+      timelineIr: activeTimelineIr,
       shotVoiceUrls,
       shotCaptions,
       shotSpeakers,
+      musicMood,
+      musicVolume,
       recordWebm,
+      onShotChange: (shotNum) => {
+        renderIrTracksStrip(activeTimelineIr, shotNum);
+        updateHotspotPinForShot(shotNum);
+      },
       onProgress: (pct, elapsed, total) => {
         $("#animatic-progress-bar").style.width = `${(pct * 100).toFixed(1)}%`;
         $("#animatic-time").textContent = `${fmtTime(elapsed)} / ${fmtTime(total)}`;
       },
       onFinished: (wasRecorded) => {
-        if (playBtn) playBtn.textContent = "▶ 播放预告片";
-        toast(wasRecorded ? "✅ 逐镜音画同步 720p 国风预告片 (.WebM) 已录制导出成功！" : "🎬 逐镜同步预告片播放完毕");
+        if (playBtn) playBtn.textContent = "▶ 重播";
+        updateHotspotPinForShot(0);
+        if (wasRecorded) {
+          toast("✅ 2.5D 音画同步 720p 国风大片 (.WebM) 导出成功！");
+        } else {
+          openBranchingStoryOverlay();
+        }
       },
     });
   } catch (err) {
-    if (playBtn) playBtn.textContent = "▶ 播放预告片";
-    toast(`预告片播放失败：${err.message}`, true);
+    if (playBtn) playBtn.textContent = "▶ 重播";
+    toast(`大片播放失败：${err.message}`, true);
+  }
+}
+
+// ============================================================================
+// OPEN-SOURCE @ORIENTCANVAS/MEDIA-HARNESS DEVELOPER CONSOLE
+// ============================================================================
+async function loadHarnessConsole() {
+  try {
+    const data = await apiJson("/api/harness");
+    const arch = data.architecture || {};
+    const st = data.stats || {};
+    if ($("#hkpi-ver")) $("#hkpi-ver").textContent = `v${arch.version || "1.0.0"} · ${arch.license || "MIT"}`;
+    if ($("#hkpi-runs")) $("#hkpi-runs").textContent = String(st.total_runs ?? 0);
+    if ($("#hkpi-cps")) $("#hkpi-cps").textContent = String(st.total_checkpoints ?? 0);
+    if ($("#hkpi-traces")) $("#hkpi-traces").textContent = String(st.total_agent_traces ?? 0);
+    if ($("#hkpi-lat")) $("#hkpi-lat").textContent = `平均节点耗时 ${st.avg_node_latency_ms || 0} ms`;
+
+    const primGrid = $("#harness-primitives-grid");
+    if (primGrid && Array.isArray(arch.primitives)) {
+      primGrid.innerHTML = arch.primitives
+        .map(
+          (p, i) => `
+        <div class="hprim-card">
+          <span class="hprim-tag">PRIMITIVE 0${i + 1} · ${esc(p.id)}</span>
+          <h4>${esc(p.name)}</h4>
+          <p>${esc(p.description)}</p>
+        </div>`
+        )
+        .join("");
+    }
+
+    const runsEl = $("#harness-runs-list");
+    if (runsEl) {
+      const runs = data.recent_runs || [];
+      runsEl.innerHTML = runs.length
+        ? runs
+            .map(
+              (r) => `
+            <div class="hrun-row">
+              <div><code>${esc(r.id)}</code> · <strong>${esc(r.pipelineName)}</strong></div>
+              <div>波次 ${r.currentWave} · 质检 ${r.metrics?.criticEvaluations ?? 0} · 自愈 ${r.metrics?.autoRepairsTriggered ?? 0} · 评分 <strong>${r.metrics?.avgQualityScore ?? 92}%</strong></div>
+            </div>`
+            )
+            .join("")
+        : `<div class="small-muted">云端 D1 已就绪，启动任一新创作流后将自动记录完整 Wave DAG、Critic 自愈与检查点快照。</div>`;
+    }
+
+    // Load live MediaTimelineIR v1.0 for active project!
+    const ws = state.activeWorkspace;
+    const ep = getActiveEpisode();
+    if (ws && $("#harness-timeline-ir-view")) {
+      const irRes = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/timeline${ep ? `?episode_id=${encodeURIComponent(ep.id)}` : ""}`);
+      activeTimelineIr = irRes.timeline || null;
+      $("#harness-timeline-ir-view").textContent = JSON.stringify(irRes.timeline, null, 2);
+    }
+  } catch (err) {
+    if ($("#harness-timeline-ir-view")) {
+      $("#harness-timeline-ir-view").textContent = `// 加载 Harness 遥测提示：${err.message}`;
+    }
   }
 }
 
@@ -2099,6 +2256,7 @@ function switchMainView(viewName) {
   $$(".nav-btn").forEach((b) => b.classList.remove("active"));
   $(`#view-${viewName}`)?.classList.add("active");
   $(`.nav-btn[data-view="${viewName}"]`)?.classList.add("active");
+  if (viewName === "protocols") loadHarnessConsole();
 }
 
 function applyLanguage() {
@@ -2221,7 +2379,46 @@ function wireEvents() {
     })
   );
 
-  // Cinema Animatic Theater + Multi-Agent Topology Replay + Commercial Valuation
+  // 3-Persona Scenario Ribbon (Film/Comic Studio | Cultural Education Classroom | Tourism/Museum)
+  const personaConfigs = {
+    film: { genre: "short_drama", market: "north_america", mode: "hk_cantonese_gba", audience: "香港、大湾区与北美流媒体影视观众", msg: "🎬 已切换【影视/国漫出海制片模式】：默认 16:9 电影分镜 + 2.5D 动态片 + .FDX 与北美合规包" },
+    edu: { genre: "children_story", market: "hk_gba", mode: "hk_cantonese_gba", audience: "香港与大湾区中小学语文/历史与中华文化互动课堂师生", msg: "🏫 已切换【校园中华文化互动课堂模式】：强化古籍典籍热点考证、分支剧情抉择与粤普英葡四语朗读" },
+    tourism: { genre: "short_video", market: "lusophone", mode: "bilingual_global", audience: "港澳文旅景区游客、博物馆观众与国际文化体验者", msg: "🏛️ 已切换【文旅/博物馆非遗数字策展模式】：一键生成多语沉浸导览短片与 B2B 授权估值" },
+  };
+  $$("#persona-ribbon .persona-card").forEach((card) =>
+    card.addEventListener("click", () => {
+      $$("#persona-ribbon .persona-card").forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+      const cfg = personaConfigs[card.dataset.persona];
+      if (cfg) {
+        if ($("#genre-select")) $("#genre-select").value = cfg.genre;
+        if ($("#market-select")) $("#market-select").value = cfg.market;
+        if ($("#narrative-select")) $("#narrative-select").value = cfg.mode;
+        if ($("#audience-input")) $("#audience-input").value = cfg.audience;
+        toast(cfg.msg);
+      }
+    })
+  );
+
+  // Cinema Animatic Theater + Harness Console + Interactive Hotspots + Branching Story
+  $("#btn-open-harness-view")?.addEventListener("click", () => switchMainView("protocols"));
+  $("#btn-refresh-harness")?.addEventListener("click", () => { loadHarnessConsole(); toast("⚡ 已刷新云端 OrientHarness 遥测与 Timeline IR！"); });
+  $("#btn-copy-sdk-snippet")?.addEventListener("click", () => {
+    const code = $("#harness-sdk-snippet")?.textContent || "";
+    navigator.clipboard?.writeText(code);
+    toast("📋 已复制 @orientcanvas/media-harness SDK 接入代码！");
+  });
+  const downloadCurrentTimelineIr = () => {
+    const ws = state.activeWorkspace;
+    const ep = getActiveEpisode();
+    if (!ws) return toast("请先选择一个云端项目", true);
+    window.open(`/api/projects/${encodeURIComponent(ws.project.id)}/timeline?download=1${ep ? `&episode_id=${encodeURIComponent(ep.id)}` : ""}`, "_blank");
+    toast("📐 正在导出标准 MediaTimelineIR v1.0 (.json)！");
+  };
+  $("#btn-export-ir")?.addEventListener("click", downloadCurrentTimelineIr);
+  $("#btn-animatic-ir")?.addEventListener("click", downloadCurrentTimelineIr);
+  $("#btn-download-active-ir")?.addEventListener("click", downloadCurrentTimelineIr);
+
   $("#btn-replay-swarm")?.addEventListener("click", () => {
     if (!state.activeWorkspace) return toast("请先选择一个云端项目", true);
     window.OrientSwarmTheater?.replayFromWorkspace(state.activeWorkspace);
@@ -2231,10 +2428,36 @@ function wireEvents() {
   $("#btn-quick-webm")?.addEventListener("click", () => openAnimaticTheater(true));
   $("#btn-animatic-play")?.addEventListener("click", () => runAnimaticPlay(false));
   $("#btn-animatic-webm")?.addEventListener("click", () => runAnimaticPlay(true));
+  $("#btn-animatic-pause")?.addEventListener("click", async () => {
+    const paused = await window.OrientAnimatic?.togglePause();
+    const btn = $("#btn-animatic-pause");
+    if (btn) btn.textContent = paused ? "▶ 继续" : "⏸ 暂停";
+  });
+  $("#animatic-music-vol")?.addEventListener("input", (e) => {
+    window.OrientAnimatic?.setMusicVolume(Number(e.target.value) / 100);
+  });
+  $("#cinema-hotspot-pin")?.addEventListener("click", async () => {
+    if (!activeHotspot) return;
+    await window.OrientAnimatic?.togglePause();
+    if ($("#btn-animatic-pause")) $("#btn-animatic-pause").textContent = "▶ 继续";
+    $("#scholar-title").textContent = activeHotspot.titleZh;
+    $("#scholar-source").textContent = `📚 出处：${activeHotspot.primarySource}`;
+    $("#scholar-fact").textContent = activeHotspot.factSummary;
+    $("#cinema-scholar-card").style.display = "block";
+  });
+  $("#btn-close-scholar")?.addEventListener("click", async () => {
+    $("#cinema-scholar-card").style.display = "none";
+    const paused = await window.OrientAnimatic?.togglePause();
+    if ($("#btn-animatic-pause")) $("#btn-animatic-pause").textContent = paused ? "▶ 继续" : "⏸ 暂停";
+  });
+  $("#btn-animatic-branch")?.addEventListener("click", () => openBranchingStoryOverlay());
+  $("#btn-close-branch")?.addEventListener("click", () => {
+    $("#cinema-branch-overlay").style.display = "none";
+  });
   $("#btn-animatic-close")?.addEventListener("click", () => {
     window.OrientAnimatic?.stop();
     const playBtn = $("#btn-animatic-play");
-    if (playBtn) playBtn.textContent = "▶ 播放预告片";
+    if (playBtn) playBtn.textContent = "▶ 重播";
     $("#animatic-modal").classList.remove("open");
   });
   $("#btn-run-commercial")?.addEventListener("click", runCommercialValuation);

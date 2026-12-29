@@ -7,6 +7,8 @@ export const MODELS = {
   LLM_FALLBACK: "@cf/meta/llama-4-scout-17b-16e-instruct",
   LLM_CHINESE_REASON: "@cf/qwen/qwen3.8-27b",
   EMBEDDING_RERANK: "@cf/baai/bge-m3",
+  IMAGE_CINEMA_16_9: "@cf/leonardo/lucid-origin",
+  IMAGE_FLUX2_REF: "@cf/black-forest-labs/flux-2-klein-9b",
   IMAGE_GUOFENG: "@cf/black-forest-labs/flux-1-schnell",
   SAFETY_GUARD: "@cf/meta/llama-guard-3-8b",
   VISION_CONSISTENCY: "@cf/meta/llama-3.2-11b-vision-instruct",
@@ -984,53 +986,165 @@ export async function runFastTextTransform(
   return "";
 }
 
+async function decodeAiImageResult(res: unknown): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  if (!res) return null;
+  if (res instanceof Uint8Array && res.byteLength > 500) {
+    const isPng = res[0] === 0x89 && res[1] === 0x50;
+    return { bytes: res, contentType: isPng ? "image/png" : "image/jpeg" };
+  }
+  if (res instanceof ReadableStream) {
+    const ab = await new Response(res).arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    if (bytes.byteLength > 500) {
+      const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+      return { bytes, contentType: isPng ? "image/png" : "image/jpeg" };
+    }
+    return null;
+  }
+  if (typeof res === "object") {
+    const obj = res as { image?: string; result?: { image?: string } };
+    const b64 = typeof obj.image === "string" ? obj.image : typeof obj.result?.image === "string" ? obj.result.image : "";
+    if (b64 && b64.length > 200) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+      return { bytes, contentType: isPng ? "image/png" : "image/jpeg" };
+    }
+  }
+  return null;
+}
+
 /**
- * High-Definition Guofeng Image Generation (Exact User Priority):
- * Tier 1 (Primary):  Cloudflare Workers Paid `@cf/black-forest-labs/flux-1-schnell` (steps=6, unlimited!)
- * Tier 2 (Fallback): Alibaba DashScope Free `qwen-image-2.1-turbo` -> `qwen-image-2.1-pro` (1664x928 PNG -> R2)
- * Tier 3 (Floor):    Multi-Shot Guofeng Procedural SVG
+ * Cinema-Grade 16:9 Native HD & Multi-Reference Visual Identity Image Engine (Exact User Priority):
+ * Tier 1A (Primary Paid):
+ *   - With Character Portrait Reference (`referenceImages`): Cloudflare Paid `@cf/black-forest-labs/flux-2-klein-9b`
+ *     via `multipart/form-data` (`1280×720` native 16:9 + `input_image_0` pixel-conditioned identity lock!)
+ *   - Cinema Key Art / Portraits: Cloudflare Paid `@cf/leonardo/lucid-origin` (`1280×720` native 16:9 or `768×1024` portrait!)
+ * Tier 1B (Paid Fallback): Cloudflare Paid `@cf/black-forest-labs/flux-2-klein-9b` (text-to-image 16:9) -> `@cf/black-forest-labs/flux-1-schnell`
+ * Tier 2 (Fallback ONLY if CF Paid fails): Alibaba DashScope Free `qwen-image-2.1-turbo` -> `qwen-image-2.1-pro` (`1664×928`)
+ * Tier 3 (Floor): Multi-Shot Guofeng Procedural SVG
  */
 export async function runFluxGuofengImage(
   env: EnvBindings,
   prompt: string,
   steps = 6,
-  opts: { premium?: boolean; portrait?: boolean } = {}
+  opts: {
+    premium?: boolean;
+    portrait?: boolean;
+    referenceImages?: Array<{ bytes: Uint8Array; contentType: string; name?: string }>;
+  } = {}
 ): Promise<{ bytes: Uint8Array; contentType: string; latencyMs: number; model: string }> {
   const t0 = Date.now();
-  const actualSteps = Math.max(steps, 6);
+  const width = opts.portrait ? 768 : 1280;
+  const height = opts.portrait ? 1024 : 720;
+  const cinemaPrompt = opts.portrait
+    ? `${prompt.slice(0, 860)}, museum-grade Chinese Guofeng character concept sheet, vertical portrait composition, ultra-detailed face, exquisite silk embroidery, cinematic rim lighting, 8k fine art painting, no text, no watermark`
+    : `${prompt.slice(0, 860)}, widescreen 16:9 cinema still frame, ultra-detailed Chinese Guofeng fine-art film cinematography, rich atmospheric depth, volumetric golden lighting, crisp facial detail, 8k masterwork, no text, no subtitles, no watermark`;
 
-  // Tier 1: Cloudflare Workers Paid Flux-1-Schnell (Fast, High-Definition, Unlimited!)
-  try {
-    const res = (await env.AI.run(MODELS.IMAGE_GUOFENG as Parameters<Ai["run"]>[0], {
-      prompt: prompt.slice(0, 1000),
-      steps: actualSteps,
-    })) as { image?: string } | Uint8Array | ReadableStream;
-
-    if (res && typeof res === "object" && "image" in res && typeof res.image === "string") {
-      const binary = atob(res.image);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
+  // Tier 1A-Ref: Multi-Reference Visual Identity Conditioning via Cloudflare Paid FLUX.2-klein-9b (16:9!)
+  if (opts.referenceImages && opts.referenceImages.length > 0) {
+    try {
+      const form = new FormData();
+      form.append(
+        "prompt",
+        `Preserve the exact facial identity, hairstyle, and signature costume motifs of the character in image 0. Scene: ${cinemaPrompt}`
+      );
+      form.append("width", String(width));
+      form.append("height", String(height));
+      opts.referenceImages.slice(0, 2).forEach((ref, idx) => {
+        const copy = new Uint8Array(ref.bytes.byteLength);
+        copy.set(ref.bytes);
+        const blob = new Blob([copy.buffer], { type: ref.contentType || "image/jpeg" });
+        form.append(`input_image_${idx}`, blob, ref.name || `ref_${idx}.jpg`);
+      });
+      const formReq = new Request("http://internal/flux2", { method: "POST", body: form });
+      const res = await env.AI.run(MODELS.IMAGE_FLUX2_REF as Parameters<Ai["run"]>[0], {
+        multipart: {
+          body: formReq.body,
+          contentType: formReq.headers.get("content-type") || "multipart/form-data",
+        },
+      } as never);
+      const decoded = await decodeAiImageResult(res);
+      if (decoded) {
+        return {
+          bytes: decoded.bytes,
+          contentType: decoded.contentType,
+          latencyMs: Date.now() - t0,
+          model: `${MODELS.IMAGE_FLUX2_REF} (16:9+RefID)`,
+        };
       }
-      const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+    } catch {
+      // Fall through cleanly to Lucid Origin 16:9
+    }
+  }
+
+  // Tier 1A: Cloudflare Workers Paid Leonardo Lucid Origin (Native 1280x720 16:9 Cinema Concept Art!)
+  try {
+    const res = await env.AI.run(MODELS.IMAGE_CINEMA_16_9 as Parameters<Ai["run"]>[0], {
+      prompt: cinemaPrompt,
+      width,
+      height,
+      num_steps: 20,
+      guidance: 4.5,
+    } as never);
+    const decoded = await decodeAiImageResult(res);
+    if (decoded) {
       return {
-        bytes,
-        contentType: isPng ? "image/png" : "image/jpeg",
+        bytes: decoded.bytes,
+        contentType: decoded.contentType,
         latencyMs: Date.now() - t0,
-        model: MODELS.IMAGE_GUOFENG,
+        model: `${MODELS.IMAGE_CINEMA_16_9} (${width}x${height})`,
       };
     }
-    if (res instanceof Uint8Array) {
-      const isPng = res[0] === 0x89 && res[1] === 0x50;
+  } catch {
+    // Fall through to FLUX.2-klein-9b text-to-image 16:9
+  }
+
+  // Tier 1B-1: Cloudflare Workers Paid FLUX.2-klein-9b Text-to-Image (Native 16:9!)
+  try {
+    const form = new FormData();
+    form.append("prompt", cinemaPrompt);
+    form.append("width", String(width));
+    form.append("height", String(height));
+    const formReq = new Request("http://internal/flux2", { method: "POST", body: form });
+    const res = await env.AI.run(MODELS.IMAGE_FLUX2_REF as Parameters<Ai["run"]>[0], {
+      multipart: {
+        body: formReq.body,
+        contentType: formReq.headers.get("content-type") || "multipart/form-data",
+      },
+    } as never);
+    const decoded = await decodeAiImageResult(res);
+    if (decoded) {
       return {
-        bytes: res,
-        contentType: isPng ? "image/png" : "image/jpeg",
+        bytes: decoded.bytes,
+        contentType: decoded.contentType,
+        latencyMs: Date.now() - t0,
+        model: `${MODELS.IMAGE_FLUX2_REF} (${width}x${height})`,
+      };
+    }
+  } catch {
+    // Fall through to FLUX.1-schnell
+  }
+
+  // Tier 1B-2: Cloudflare Workers Paid Flux-1-Schnell (Fast reliable backup)
+  const actualSteps = Math.max(steps, 6);
+  try {
+    const res = await env.AI.run(MODELS.IMAGE_GUOFENG as Parameters<Ai["run"]>[0], {
+      prompt: cinemaPrompt.slice(0, 1000),
+      steps: actualSteps,
+    });
+    const decoded = await decodeAiImageResult(res);
+    if (decoded) {
+      return {
+        bytes: decoded.bytes,
+        contentType: decoded.contentType,
         latencyMs: Date.now() - t0,
         model: MODELS.IMAGE_GUOFENG,
       };
     }
   } catch {
-    // Fall through to Tier 2 Alibaba Qwen-Image-2.1 ONLY if Cloudflare Workers Paid Flux fails
+    // Fall through to Tier 2 Alibaba Qwen-Image-2.1 ONLY if ALL Cloudflare Paid models fail
   }
 
   // Tier 2 (Fallback ONLY after Cloudflare Flux fails): Alibaba DashScope Free `qwen-image-2.1-turbo` -> `pro`

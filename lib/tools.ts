@@ -1218,7 +1218,30 @@ export async function toolGuofengVisualStudio(
   const characterDna = params.worldview.characters.map((c) => `${c.name}: ${c.visual_dna}`).join("; ");
   const styleGuide = params.worldview.guofeng_style_guide;
 
-  // Render shots in parallel batches of 2 so Workers CPU & subrequest timing stay super crisp
+  // Visual Identity Binder: pull existing R2 Character Concept Portrait binary for FLUX.2 multi-ref conditioning!
+  const referenceImages: Array<{ bytes: Uint8Array; contentType: string; name?: string }> = [];
+  for (const ch of (params.worldview.characters || []).slice(0, 2) as Array<{ portrait_url?: string; name?: string }>) {
+    if (ch?.portrait_url && ch.portrait_url.startsWith("/api/assets/") && !ch.portrait_url.endsWith(".svg")) {
+      const refKey = ch.portrait_url.replace(/^\/api\/assets\//, "");
+      try {
+        const obj = await env.R2.get(refKey);
+        if (obj) {
+          const ab = await obj.arrayBuffer();
+          if (ab.byteLength > 1000 && ab.byteLength < 6_000_000) {
+            referenceImages.push({
+              bytes: new Uint8Array(ab),
+              contentType: obj.httpMetadata?.contentType || "image/jpeg",
+              name: `${refKey.split("/").pop() || "char_ref.jpg"}`,
+            });
+          }
+        }
+      } catch {
+        // Continue cleanly without ref
+      }
+    }
+  }
+
+  // Render shots in parallel batches of 2 with Closed-Loop Vision Critic-Gate-Repair!
   const updated: StoryboardShot[] = [];
   const usedImageModels = new Set<string>();
   for (let i = 0; i < shots.length; i += 2) {
@@ -1226,22 +1249,12 @@ export async function toolGuofengVisualStudio(
     const resultsBatch = await Promise.all(
       batch.map(async (shot) => {
         try {
-          const richPrompt = `Shot ${shot.shot_number} (${shot.shot_size}): ${shot.visual_prompt_en}`;
-          const img = await runFluxGuofengImage(env, richPrompt, 4, { premium: true });
-          usedImageModels.add(img.model);
-          const ext = img.contentType.includes("svg") ? "svg" : img.contentType === "image/png" ? "png" : "jpg";
-          const r2Key = `visuals/${params.project_id}/${shot.id}-v2.${ext}`;
-          await env.R2.put(r2Key, img.bytes, {
-            httpMetadata: { contentType: img.contentType, cacheControl: "public, max-age=31536000" },
-            customMetadata: {
-              projectId: params.project_id,
-              episodeId: params.episode_id,
-              shotNumber: String(shot.shot_number),
-              model: img.model,
-            },
+          const richPrompt = `Shot ${shot.shot_number} (${shot.shot_size}, ${shot.camera_movement}): ${shot.visual_prompt_en}. Lighting: ${shot.lighting_mood}.`;
+          let img = await runFluxGuofengImage(env, richPrompt, 6, {
+            premium: true,
+            referenceImages: referenceImages.length > 0 ? referenceImages : undefined,
           });
-
-          const evalRes = await runVisualConsistencyEval(
+          let evalRes = await runVisualConsistencyEval(
             env,
             img.bytes,
             img.contentType,
@@ -1250,10 +1263,50 @@ export async function toolGuofengVisualStudio(
             shot.visual_prompt_en
           );
 
+          // Closed-Loop Visual Critic Self-Repair: if score < 78, re-render once with reinforced DNA lock!
+          let repairTag = "";
+          if (evalRes.score < 78 && !img.contentType.includes("svg")) {
+            const repairedPrompt = `STRICT CHARACTER IDENTITY MATCH: ${characterDna.slice(0, 260)}. ${richPrompt} High-contrast cinematic Guofeng film still.`;
+            const retryImg = await runFluxGuofengImage(env, repairedPrompt, 6, {
+              premium: true,
+              referenceImages: referenceImages.length > 0 ? referenceImages : undefined,
+            }).catch(() => null);
+            if (retryImg && !retryImg.contentType.includes("svg")) {
+              const retryEval = await runVisualConsistencyEval(
+                env,
+                retryImg.bytes,
+                retryImg.contentType,
+                characterDna,
+                styleGuide,
+                repairedPrompt
+              );
+              if (retryEval.score >= evalRes.score) {
+                repairTag = ` [Harness Critic 自动修复 ${evalRes.score}%→${retryEval.score}%]`;
+                img = retryImg;
+                evalRes = retryEval;
+              }
+            }
+          }
+
+          usedImageModels.add(img.model);
+          const ext = img.contentType.includes("svg") ? "svg" : img.contentType === "image/png" ? "png" : "jpg";
+          const r2Key = `visuals/${params.project_id}/${shot.id}-hd16x9.${ext}`;
+          await env.R2.put(r2Key, img.bytes, {
+            httpMetadata: { contentType: img.contentType, cacheControl: "public, max-age=31536000" },
+            customMetadata: {
+              projectId: params.project_id,
+              episodeId: params.episode_id,
+              shotNumber: String(shot.shot_number),
+              model: img.model,
+              refBound: String(referenceImages.length),
+            },
+          });
+
+          const finalNotes = `${evalRes.notes}${repairTag}${referenceImages.length > 0 ? " · 16:9 角色参考锁定" : " · 16:9 高清电影画幅"}`;
           await env.DB.prepare(
             `UPDATE storyboard_shots SET r2_image_key = ?, consistency_score = ?, consistency_notes = ? WHERE id = ?`
           )
-            .bind(r2Key, evalRes.score, evalRes.notes, shot.id)
+            .bind(r2Key, evalRes.score, finalNotes, shot.id)
             .run();
 
           return {
@@ -1261,10 +1314,10 @@ export async function toolGuofengVisualStudio(
             r2_image_key: r2Key,
             image_url: `/api/assets/${r2Key}`,
             consistency_score: evalRes.score,
-            consistency_notes: evalRes.notes,
+            consistency_notes: finalNotes,
           };
         } catch (err) {
-          const fallbackNote = `渲染重試提示：${err instanceof Error ? err.message.slice(0, 80) : "Flux timeout"}`;
+          const fallbackNote = `渲染重试提示：${err instanceof Error ? err.message.slice(0, 80) : "Image timeout"}`;
           return { ...shot, consistency_notes: fallbackNote };
         }
       })
@@ -1291,23 +1344,24 @@ export async function toolGuofengVisualStudio(
       .run();
   }
 
+  const usedModelStr = usedImageModels.size ? Array.from(usedImageModels).join(" + ") : MODELS.IMAGE_CINEMA_16_9;
   await logAgentTrace(env, {
     project_id: params.project_id,
     protocol,
-    agent_name: "Guofeng Visual Artist & Consistency Judge",
+    agent_name: "Visual Identity Binder & Critic",
     tool_name: "guofeng_visual_studio",
     status: avgConsistency >= 75 ? "success" : "warning",
     latency_ms: Date.now() - t0,
-    model_used: `${MODELS.IMAGE_GUOFENG} + ${MODELS.VISION_CONSISTENCY}`,
-    input_summary: `Render ${shots.length} Guofeng storyboard frames -> R2`,
-    output_summary: `Stored ${updated.filter((u) => u.r2_image_key).length}/${shots.length} frames in R2; cross-scene consistency ${avgConsistency}% (target >=75%)`,
+    model_used: `${usedModelStr} + ${MODELS.VISION_CONSISTENCY}`,
+    input_summary: `Render ${shots.length} native 16:9 frames (refs=${referenceImages.length}) -> R2`,
+    output_summary: `Stored ${updated.filter((u) => u.r2_image_key).length}/${shots.length} 16:9 HD frames; visual identity ${avgConsistency}%`,
   });
 
   return {
     rendered_shots: updated,
     average_consistency: avgConsistency,
     meets_threshold_75: avgConsistency >= 75,
-    model_used: usedImageModels.size ? Array.from(usedImageModels).join(" + ") : MODELS.IMAGE_GUOFENG,
+    model_used: usedModelStr,
   };
 }
 

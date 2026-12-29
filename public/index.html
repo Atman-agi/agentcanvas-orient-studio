@@ -27,7 +27,7 @@
       <button class="nav-btn active" data-view="studio">🎬 <span data-i18n="nav_studio">创作工坊</span></button>
       <button class="nav-btn" data-view="worldviews">📜 <span data-i18n="nav_worldviews">IP 世界观库</span></button>
       <button class="nav-btn" data-view="kb">🏛️ <span data-i18n="nav_kb">文化知识库</span></button>
-      <button class="nav-btn" data-view="protocols">🔌 <span data-i18n="nav_protocols">开放协议 / MCP</span></button>
+      <button class="nav-btn" data-view="protocols">⚡ <span data-i18n="nav_protocols">MediaHarness 开源架构</span></button>
       <button class="nav-btn nav-btn-accent" data-view="templates">✨ <span data-i18n="nav_templates">模板与安全中心</span></button>
     </nav>
 
@@ -143,8 +143,33 @@
         </section>
       </aside>
 
-      <!-- MAIN RIGHT STAGE: CINEMA COVER + LIVE DAG + KPI RINGS + 7 WORKSPACE TABS -->
+      <!-- MAIN RIGHT STAGE: PERSONA RIBBON + CINEMA COVER + LIVE HARNESS DAG + KPI RINGS + 7 WORKSPACE TABS -->
       <section class="studio-stage">
+        <!-- CLEAR PRODUCT POSITIONING & TARGET USERS RIBBON -->
+        <div class="persona-ribbon" id="persona-ribbon">
+          <button type="button" class="persona-card active" data-persona="film">
+            <span class="persona-ico">🎬</span>
+            <div>
+              <strong>影视 / 国漫出海制片方</strong>
+              <span>16:9 电影分镜 · 2.5D 动态片 · .FDX / 海外合规包</span>
+            </div>
+          </button>
+          <button type="button" class="persona-card" data-persona="edu">
+            <span class="persona-ico">🏫</span>
+            <div>
+              <strong>校园中华文化互动课堂</strong>
+              <span>典籍热点探索 · 分支互动故事 · 粤普英葡朗读</span>
+            </div>
+          </button>
+          <button type="button" class="persona-card" data-persona="tourism">
+            <span class="persona-ico">🏛️</span>
+            <div>
+              <strong>文旅 / 博物馆非遗数字策展</strong>
+              <span>非遗 IP 活化 · 多语沉浸导览 · B2B 授权估值</span>
+            </div>
+          </button>
+        </div>
+
         <!-- ATMOSPHERIC CINEMA PROJECT COVER BANNER -->
         <div class="cinema-hero" id="cinema-hero" style="display:none;">
           <div class="cinema-hero-bg" id="cinema-hero-bg"></div>
@@ -156,8 +181,9 @@
                 <p id="active-project-subtitle" class="cinema-sub"></p>
               </div>
               <div class="cinema-cta-group">
-                <button class="btn-cinema-play" id="btn-open-animatic">▶ <span data-i18n="btn_animatic">播放国风动态预告片</span></button>
+                <button class="btn-cinema-play" id="btn-open-animatic">▶ <span data-i18n="btn_animatic">播放 2.5D 互动大片</span></button>
                 <button class="btn-cinema-rec" id="btn-quick-webm">🎥 <span data-i18n="btn_export_webm">导出 720p .WebM</span></button>
+                <button class="btn-cinema-ir" id="btn-export-ir" title="导出开放标准 MediaTimelineIR v1.0 JSON">📐 Timeline IR</button>
               </div>
             </div>
 
@@ -213,8 +239,9 @@
         <!-- LIVE MULTI-AGENT ORCHESTRATION DAG + STREAMING FEED -->
         <div class="canvas-card dag-card">
           <div class="dag-header">
-            <span class="eyebrow" style="margin:0;">LIVE MULTI-AGENT ORCHESTRATION DAG · 9 MODULAR MCP TOOLS</span>
+            <span class="eyebrow" style="margin:0;">@ORIENTCANVAS/MEDIA-HARNESS v1.0 · WAVE DAG · CRITIC-REPAIR · D1 CHECKPOINTS</span>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-dag-replay" id="btn-open-harness-view" title="查看可开源多媒体智能体 Harness SDK 架构、检查点与 Timeline IR">⚡ 开源 Harness 架构</button>
               <button type="button" class="btn-dag-replay" id="btn-replay-swarm" title="在多智能体神经拓扑指挥舱中可视化回放当前项目的真实云端协作轨迹">🔭 协作拓扑回放</button>
               <span class="dag-badge" id="dag-status-badge">待命 · Ready</span>
             </div>
@@ -533,14 +560,69 @@
     </div>
   </main>
 
-  <!-- VIEW 4: OPEN PROTOCOLS & MCP LAB -->
+  <!-- VIEW 4: OPEN-SOURCE MULTIMEDIA HARNESS ARCHITECTURE & MCP/A2A STUDIO -->
   <main id="view-protocols" class="view">
     <div class="page-wrap">
-      <div class="section-banner">
-        <div>
-          <span class="eyebrow">OPEN AGENT PROTOCOLS · MCP JSON-RPC 2.0 & A2A v0.3</span>
-          <h2>🔌 <span data-i18n="proto_page_title">开放协议 / MCP 开发者控制台与生态集成</span></h2>
-          <p data-i18n="proto_page_sub">全平台 9 大核心创作能力均已封装为可独立调用的标准化 MCP 工具（<code>POST /api/mcp</code>）与 A2A 智能体卡片（<code>GET /.well-known/agent.json</code>），可直接接入外部智能体与内容平台。</p>
+      <div class="harness-hero">
+        <div class="harness-hero-top">
+          <div>
+            <span class="eyebrow" style="color:#f5d790;">MIT OPEN-SOURCE MULTIMEDIA AGENT HARNESS · PACKAGES/ORIENT-HARNESS</span>
+            <h2>⚡ <span data-i18n="proto_page_title">@orientcanvas/media-harness v1.0 · 可开源多媒体生成智能体框架</span></h2>
+            <p data-i18n="proto_page_sub">摒弃脆弱的线性脚本工作流，提出一套框架无关、零运行时依赖、可直接开源复用的多媒体生成 Agent Harness：以<strong>声明式拓扑波次内核（Wave DAG）+ 闭环多模态 Critic 自愈门 + 持久化波次检查点 + FLUX.2 多图角色参考绑定 + 标准化 MediaTimelineIR v1.0 编译器</strong>为核心，打通推理与 2.5D 影院渲染。</p>
+          </div>
+          <div class="harness-hero-actions">
+            <a class="btn-cinema-play" href="https://github.com/Atman-agi/agentcanvas-orient-studio/tree/main/packages/orient-harness" target="_blank" rel="noopener">📦 查看 GitHub 开源 SDK ↗</a>
+            <button class="btn-cinema-rec" id="btn-refresh-harness">🔄 刷新云端 Harness 遥测</button>
+          </div>
+        </div>
+
+        <div class="harness-kpi-strip" id="harness-kpi-strip">
+          <div class="hkpi"><span class="hkpi-label">开源协议与版本</span><strong id="hkpi-ver">v1.0.0 · MIT</strong><small>@orientcanvas/media-harness</small></div>
+          <div class="hkpi"><span class="hkpi-label">云端 Harness 运行次数</span><strong id="hkpi-runs">--</strong><small>D1 `harness_runs` 实存</small></div>
+          <div class="hkpi"><span class="hkpi-label">持久化波次检查点</span><strong id="hkpi-cps">--</strong><small>支持断点续跑与时间旅行回放</small></div>
+          <div class="hkpi"><span class="hkpi-label">智能体协作追踪总数</span><strong id="hkpi-traces">--</strong><small id="hkpi-lat">平均节点耗时 -- ms</small></div>
+        </div>
+      </div>
+
+      <!-- 6 CORE OPEN-SOURCE ARCHITECTURAL PRIMITIVES -->
+      <div class="harness-primitives-grid" id="harness-primitives-grid"></div>
+
+      <!-- LIVE MEDIA TIMELINE IR v1.0 INSPECTOR + SDK QUICKSTART + LIVE RUNS -->
+      <div class="split-2" style="margin-bottom:22px;">
+        <div class="paper-card">
+          <div class="card-head-row" style="margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0;">📐 实时 MediaTimelineIR v1.0 编译检视器</h3>
+              <p class="small-muted" style="margin:4px 0 0;">将 AI 生成与确定性 2.5D 渲染彻底解耦的标准中间表示（含镜头参数、物理特效层、声画锁相、典籍热点与分支抉择）</p>
+            </div>
+            <div class="btn-row" style="margin:0;">
+              <button class="btn-jade-sm" id="btn-download-active-ir">⬇ 导出 .ir.json</button>
+            </div>
+          </div>
+          <pre id="harness-timeline-ir-view" class="code-output" style="max-height:320px;">// 正在编译当前活跃项目的 MediaTimelineIR v1.0...</pre>
+        </div>
+
+        <div class="paper-card">
+          <div class="card-head-row" style="margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0;">📜 开源 SDK 快速接入与云端运行审计</h3>
+              <p class="small-muted" style="margin:4px 0 0;">零依赖 TypeScript 内核，可无缝运行于 Cloudflare Workers、Node.js、Bun 与 Deno</p>
+            </div>
+            <button class="btn-outline-sm" id="btn-copy-sdk-snippet">📋 复制 SDK 代码</button>
+          </div>
+          <pre id="harness-sdk-snippet" class="code-output" style="max-height:175px;">import { OrientHarnessKernel, compileMediaTimelineIR } from "@orientcanvas/media-harness";
+
+const kernel = new OrientHarnessKernel();
+const { record, timelineIr } = await kernel.run({
+  runId: "hrun-01", projectId: "prj-redboat", pipelineName: "cultural-cinema-v1",
+  maxConcurrency: 3, checkpointStore: d1CheckpointAdapter,
+  nodes: [worldviewNode, kbNode, scriptWithCriticNode, visualRefBinderNode],
+  compileTimeline: (state) => compileMediaTimelineIR(state),
+});</pre>
+          <h4 style="margin:14px 0 8px;">⚡ 最近云端 Harness 执行与 Critic 自愈记录（D1）</h4>
+          <div id="harness-runs-list" class="harness-runs-list">
+            <div class="small-muted">正在加载云端 D1 `harness_runs` 轨迹...</div>
+          </div>
         </div>
       </div>
 
@@ -640,30 +722,88 @@
     </div>
   </main>
 
-  <!-- CINEMA ANIMATIC THEATER MODAL (720P + GUOFENG SCORE + QWEN VOICE + WEBM EXPORT) -->
+  <!-- 2.5D INTERACTIVE CINEMA & MEDIATIMELINE-IR THEATER MODAL -->
   <div id="animatic-modal" class="lightbox" role="dialog" aria-modal="true">
     <div class="animatic-theater">
       <div class="theater-head">
         <div>
-          <span class="eyebrow" style="color:#f5d790;margin:0;">ORIENTCANVAS CINEMA ANIMATIC ENGINE · 1280×720</span>
-          <h3 id="animatic-title" style="margin:2px 0 0;color:#fffdf8;font-family:var(--serif);">国风动态分镜预告片</h3>
+          <span class="eyebrow" style="color:#f5d790;margin:0;">ORIENTHARNESS 2.5D CINEMA ENGINE · MEDIATIMELINE-IR v1.0 · 1280×720</span>
+          <h3 id="animatic-title" style="margin:2px 0 0;color:#fffdf8;font-family:var(--serif);">2.5D 互动国风动态大片</h3>
         </div>
-        <div class="btn-row" style="margin:0;">
-          <select id="animatic-voice-lang" class="voice-select" style="background:#1c2b40;color:#f6efe2;border-color:rgba(245,215,144,0.4);">
-            <option value="yue_hk">🎙️ 同步 Qwen 香港粤语配音 + 古筝配乐</option>
-            <option value="zh">🎙️ 同步 Qwen 标准国语配音 + 古筝配乐</option>
-            <option value="en">🎙️ Sync English Voiceover + Guofeng Score</option>
-            <option value="pt">🎙️ Sync Português Voiceover + Guofeng Score</option>
-            <option value="none">🎵 仅五声音阶古筝国风配乐（无旁白）</option>
-          </select>
-          <button id="btn-animatic-play" class="btn-jade-sm">▶ 播放预告片</button>
-          <button id="btn-animatic-webm" class="btn-seal-sm">🎥 录制导出 720p .WebM</button>
-          <button id="btn-animatic-close" class="btn-outline-sm" style="background:#1c2b40;color:#fff;border-color:rgba(255,255,255,0.2);">✕ 关闭</button>
+        <div class="btn-row" style="margin:0;gap:6px;">
+          <button id="btn-animatic-pause" class="btn-outline-sm" style="background:#1c2b40;color:#f5d790;border-color:rgba(245,215,144,0.35);">⏸ 暂停</button>
+          <button id="btn-animatic-play" class="btn-jade-sm">▶ 重播</button>
+          <button id="btn-animatic-branch" class="btn-outline-sm" style="background:rgba(27,107,96,0.28);color:#8ee3d5;border-color:rgba(142,227,213,0.4);">🌿 互动剧情抉择</button>
+          <button id="btn-animatic-webm" class="btn-seal-sm">🎥 导出 720p .WebM</button>
+          <button id="btn-animatic-ir" class="btn-outline-sm" style="background:#1c2b40;color:#dbe4f3;border-color:rgba(255,255,255,0.2);">📐 IR</button>
+          <button id="btn-animatic-close" class="btn-outline-sm" style="background:#1c2b40;color:#fff;border-color:rgba(255,255,255,0.2);">✕</button>
         </div>
       </div>
+
+      <!-- AUDIO MIXER & SOUNDTRACK BAR -->
+      <div class="cinema-mixer-bar">
+        <div class="mixer-group">
+          <label>🎙️ 语音轨</label>
+          <select id="animatic-voice-lang" class="voice-select mixer-sel">
+            <option value="yue_hk">🇭🇰 Qwen 纯正港式粤语（分角色声线）</option>
+            <option value="zh">🇨🇳 Qwen 标准国语（分角色声线）</option>
+            <option value="en">🇬🇧 Native English Voice Cast</option>
+            <option value="pt">🇵🇹 Português Native Voice Cast</option>
+            <option value="none">🔇 关闭旁白（纯声景配乐）</option>
+          </select>
+        </div>
+        <div class="mixer-group">
+          <label>🎼 原声配乐</label>
+          <select id="animatic-music-mood" class="voice-select mixer-sel">
+            <option value="rain_harbor_cinematic">🌧️ 维港雨夜 · 物理建模暖弦古筝 + 细雨声景</option>
+            <option value="guzheng_chamber">🎼 岭南清雅 · 丝竹古筝室内乐</option>
+            <option value="silk_road_pipa">🏮 丝路敦煌 · 琵琶与暖弦共鸣</option>
+            <option value="bamboo_zen">🎋 宋韵竹风 · 禅意留白与林间清风</option>
+            <option value="silent_voice_only">🔇 纯净人声无背景音乐</option>
+          </select>
+        </div>
+        <div class="mixer-group">
+          <label>🔊 配乐音量</label>
+          <input id="animatic-music-vol" type="range" min="0" max="80" value="38" style="width:92px;accent-color:#f5d790;" />
+          <span class="mixer-duck-tag">人声自动闪避 -14dB</span>
+        </div>
+      </div>
+
       <div class="theater-screen">
         <canvas id="animatic-canvas" width="1280" height="720"></canvas>
+
+        <!-- INTERACTIVE CULTURAL KNOWLEDGE HOTSPOT PIN -->
+        <button type="button" id="cinema-hotspot-pin" class="cinema-hotspot-pin" style="display:none;">
+          <span class="hs-pulse"></span>
+          <span id="cinema-hotspot-label">📚 典籍考证 · 点击探索</span>
+        </button>
+
+        <!-- FLOATING SCHOLAR KNOWLEDGE CARD -->
+        <div id="cinema-scholar-card" class="cinema-scholar-card" style="display:none;">
+          <div class="scholar-head">
+            <span class="eyebrow" style="color:#8ee3d5;margin:0;">INTERACTIVE CULTURAL HOTSPOT · 权威典籍溯源</span>
+            <button type="button" id="btn-close-scholar" class="btn-swarm-ghost">✕ 继续播放</button>
+          </div>
+          <h4 id="scholar-title" style="margin:6px 0;color:#fffdf8;font-family:var(--serif);"></h4>
+          <div id="scholar-source" class="scholar-source"></div>
+          <p id="scholar-fact" style="margin:8px 0 0;color:#dbe4f3;font-size:13px;line-height:1.6;"></p>
+        </div>
+
+        <!-- INTERACTIVE CLIMAX BRANCHING STORY OVERLAY -->
+        <div id="cinema-branch-overlay" class="cinema-branch-overlay" style="display:none;">
+          <div class="branch-inner">
+            <span class="eyebrow" style="color:#f5d790;">INTERACTIVE STORY THEATER · 故事由你改写</span>
+            <h3 style="margin:4px 0 6px;color:#fffdf8;font-family:var(--serif);font-size:22px;">选择你的下一幕文化剧情走向</h3>
+            <p style="margin:0 0 14px;color:#cbd5e1;font-size:13px;">点击任一分支，OrientHarness 将保留当前世界观与角色长期记忆，实时共创下一集互动剧情与新分镜！</p>
+            <div id="cinema-branch-choices" class="branch-choices-grid"></div>
+            <button type="button" id="btn-close-branch" class="btn-swarm-ghost" style="margin-top:12px;">返回画面</button>
+          </div>
+        </div>
       </div>
+
+      <!-- VISUAL 3-TRACK MEDIATIMELINE-IR BAR -->
+      <div class="ir-tracks-strip" id="ir-tracks-strip"></div>
+
       <div class="theater-footer">
         <div class="progress-track"><div id="animatic-progress-bar" class="progress-fill"></div></div>
         <span id="animatic-time" class="theater-time">00:00 / 00:00</span>
@@ -766,6 +906,7 @@
   </div>
 
   <script src="/swarm-theater.js"></script>
+  <script src="/soundtrack.js"></script>
   <script src="/animatic.js"></script>
   <script src="/app.js"></script>
 </body>
