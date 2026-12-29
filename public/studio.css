@@ -673,3 +673,261 @@ body {
 .progress-track { flex: 1; height: 6px; background: rgba(255, 255, 255, 0.14); border-radius: 999px; overflow: hidden; }
 .progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, var(--seal), var(--gold), #34d399); transition: width 0.1s linear; }
 .theater-time { font-family: var(--mono); font-size: 12px; color: #f5d790; white-space: nowrap; }
+
+/* ============================================================================
+ * MULTI-AGENT NEURAL ORCHESTRATION COMMAND THEATER & NEURAL PULSE DOCK
+ * ============================================================================ */
+.btn-dag-replay {
+  background: linear-gradient(135deg, #16243a, #243856); color: #f5d790;
+  border: 1px solid rgba(198, 146, 50, 0.55); padding: 4px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 0.16s;
+}
+.btn-dag-replay:hover { background: var(--seal); color: #fff; border-color: var(--seal); transform: translateY(-1px); }
+
+/* Upgraded Inline DAG node running pulse */
+.agent-node.running {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, #fffaf0, #fff1d0);
+  box-shadow: 0 0 0 3px rgba(198, 146, 50, 0.25), 0 8px 20px rgba(198, 146, 50, 0.22);
+  animation: nodeBreath 1.4s ease-in-out infinite;
+}
+@keyframes nodeBreath {
+  0%, 100% { transform: translateY(0); box-shadow: 0 0 0 2px rgba(198, 146, 50, 0.25); }
+  50% { transform: translateY(-2px); box-shadow: 0 0 0 5px rgba(198, 146, 50, 0.35), 0 10px 24px rgba(198, 146, 50, 0.24); }
+}
+
+/* Upgraded Neural Pulse Activity Dock (replaces boring single spinner!) */
+.busy-banner.neural-dock {
+  background: linear-gradient(135deg, rgba(13, 21, 35, 0.96), rgba(22, 37, 58, 0.96));
+  backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(245, 215, 144, 0.55);
+  padding: 11px 18px; border-radius: 16px; gap: 13px;
+  box-shadow: 0 18px 46px rgba(8, 13, 24, 0.48), 0 0 24px rgba(198, 146, 50, 0.18);
+  max-width: 680px;
+}
+.neural-orb {
+  position: relative; width: 22px; height: 22px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.neural-orb span:first-child {
+  width: 9px; height: 9px; border-radius: 50%; background: #f5d790;
+  box-shadow: 0 0 12px #f5d790;
+}
+.neural-orb span:last-child {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 1.5px solid #34d399; animation: radarPing 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes radarPing {
+  0% { transform: scale(0.5); opacity: 0.95; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+.neural-eq { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 16px; flex-shrink: 0; }
+.neural-eq i {
+  display: block; width: 2.5px; height: 6px; border-radius: 2px;
+  background: linear-gradient(180deg, #34d399, #f5d790);
+  animation: eqWave 0.95s ease-in-out infinite;
+}
+.neural-eq i:nth-child(2) { animation-delay: 0.15s; }
+.neural-eq i:nth-child(3) { animation-delay: 0.3s; }
+.neural-eq i:nth-child(4) { animation-delay: 0.45s; }
+.neural-eq i:nth-child(5) { animation-delay: 0.6s; }
+@keyframes eqWave {
+  0%, 100% { height: 4px; opacity: 0.55; }
+  50% { height: 16px; opacity: 1; }
+}
+.busy-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.busy-agent-tag { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.09em; color: #5ce1b8; font-weight: 700; }
+.busy-timer {
+  font-family: var(--mono); font-size: 12px; color: #f5d790; font-weight: 700;
+  background: rgba(245, 215, 144, 0.12); padding: 3px 8px; border-radius: 8px; white-space: nowrap;
+}
+
+/* FULL-STAGE MULTI-AGENT NEURAL COMMAND THEATER */
+.swarm-theater-backdrop {
+  position: fixed; inset: 0; z-index: 130;
+  background: radial-gradient(circle at 30% 25%, rgba(25, 45, 72, 0.86), rgba(7, 11, 20, 0.93));
+  backdrop-filter: blur(12px);
+  display: none; align-items: center; justify-content: center; padding: 18px;
+}
+.swarm-theater-backdrop.open { display: flex; animation: fadeInTheater 0.24s ease; }
+@keyframes fadeInTheater { from { opacity: 0; } to { opacity: 1; } }
+
+.swarm-theater-shell {
+  width: 100%; max-width: 1240px; max-height: 92vh; overflow-y: auto;
+  background:
+    radial-gradient(circle at 80% 10%, rgba(198, 146, 50, 0.12), transparent 42%),
+    radial-gradient(circle at 12% 90%, rgba(27, 107, 96, 0.14), transparent 45%),
+    #0b1322;
+  border: 1.5px solid rgba(245, 215, 144, 0.52); border-radius: 18px;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f4efe6; display: flex; flex-direction: column;
+}
+.swarm-header {
+  padding: 16px 22px; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;
+  border-bottom: 1px solid rgba(245, 215, 144, 0.16);
+}
+.swarm-live-beacon {
+  display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono);
+  font-size: 10.5px; letter-spacing: 0.08em; color: #5ce1b8; font-weight: 700; margin-bottom: 4px;
+}
+.beacon-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #34d399;
+  box-shadow: 0 0 10px #34d399; animation: beaconPulse 1.3s infinite;
+}
+@keyframes beaconPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+.swarm-title { margin: 0; font-family: var(--serif); font-size: 21px; color: #fffdf8; }
+.swarm-sub { margin: 3px 0 0; font-size: 12.5px; color: #aebed4; }
+
+.swarm-header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.swarm-stat-chip {
+  font-family: var(--mono); font-size: 11.5px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
+  background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.42); color: #7ef2cd;
+}
+.swarm-stat-chip.parallel {
+  background: rgba(245, 190, 70, 0.18); border-color: #f5d790; color: #ffe5a3;
+  box-shadow: 0 0 18px rgba(245, 190, 70, 0.25);
+}
+.swarm-clock-chip {
+  font-family: var(--mono); font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: #f5d790;
+}
+.btn-swarm-ghost {
+  background: rgba(255, 255, 255, 0.07); color: #e2e8f4; border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.btn-swarm-ghost:hover { background: rgba(245, 215, 144, 0.18); border-color: #f5d790; color: #fff; }
+
+.swarm-body {
+  display: grid; grid-template-columns: 1.55fr 0.95fr; gap: 14px; padding: 14px 20px;
+}
+@media (max-width: 1020px) { .swarm-body { grid-template-columns: 1fr; } }
+
+.swarm-canvas-wrap {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(28, 46, 74, 0.45), rgba(8, 13, 24, 0.92)),
+    repeating-linear-gradient(0deg, rgba(245, 215, 144, 0.03) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(245, 215, 144, 0.03) 0 1px, transparent 1px 28px);
+  border: 1px solid rgba(245, 215, 144, 0.2); border-radius: 14px; padding: 8px;
+  display: flex; align-items: center; justify-content: center; min-height: 390px;
+}
+#swarm-topology-svg { width: 100%; height: auto; max-height: 430px; display: block; }
+
+/* SVG TOPOLOGY ELEMENTS */
+.sw-hub-ring-outer { transform-origin: 0 0; animation: spinSlow 14s linear infinite; }
+.sw-hub-sonar { transform-origin: 0 0; animation: sonarHub 2.4s ease-in-out infinite; }
+@keyframes spinSlow { to { transform: rotate(360deg); } }
+@keyframes sonarHub { 0%, 100% { transform: scale(0.92); opacity: 0.45; } 50% { transform: scale(1.12); opacity: 0.85; } }
+
+.sw-edge-base { stroke: rgba(164, 184, 212, 0.18); stroke-width: 1.8; }
+.sw-edge-active { stroke-width: 2.8; opacity: 0; stroke-dasharray: 9 7; transition: opacity 0.25s; }
+.sw-edge-group.running .sw-edge-active { opacity: 0.96; animation: dashFlow 0.75s linear infinite; }
+.sw-edge-group.done .sw-edge-base { stroke: rgba(52, 211, 153, 0.52); stroke-width: 2.2; }
+@keyframes dashFlow { to { stroke-dashoffset: -32; } }
+
+.sw-node-bg { fill: #121e31; stroke: rgba(180, 198, 224, 0.25); stroke-width: 1.4; transition: all 0.25s; }
+.sw-node-glow { stroke: transparent; stroke-width: 2; }
+.sw-node-title { fill: #f5efe2; font-size: 12px; font-weight: 700; font-family: 'Noto Sans SC', sans-serif; }
+.sw-node-sub { fill: #8fa3be; font-size: 9.2px; font-family: 'JetBrains Mono', monospace; }
+.sw-node-metric { fill: #7f94b0; font-size: 9.2px; font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+.sw-status-dot { fill: #465770; transition: fill 0.25s; }
+
+.sw-node.running .sw-node-bg { fill: #1c283d; stroke: #f5d790; stroke-width: 2; }
+.sw-node.running .sw-node-glow { stroke: rgba(245, 215, 144, 0.6); stroke-dasharray: 12 6; animation: dashFlow 1.2s linear infinite; filter: url(#swGlowGold); }
+.sw-node.running .sw-node-metric { fill: #ffe08a; }
+.sw-node.running .sw-status-dot { fill: #f5be46; }
+
+.sw-node.done .sw-node-bg { fill: #112a29; stroke: #34d399; stroke-width: 1.8; }
+.sw-node.done .sw-node-metric { fill: #6ee7b7; }
+.sw-node.done .sw-status-dot { fill: #34d399; }
+
+/* RIGHT TELEMETRY COLUMN */
+.swarm-telemetry-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.swarm-stream-box, .swarm-bus-box {
+  background: rgba(15, 25, 42, 0.92); border: 1px solid rgba(245, 215, 144, 0.2);
+  border-radius: 13px; padding: 12px 14px; display: flex; flex-direction: column;
+}
+.swarm-box-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  font-size: 11.5px; font-weight: 700; color: #f5d790; margin-bottom: 8px; font-family: var(--mono);
+}
+.swarm-chars-pill {
+  background: rgba(52, 211, 153, 0.14); color: #6ee7b7; padding: 2px 7px; border-radius: 6px; font-size: 10.5px;
+}
+.swarm-token-body {
+  background: #080e1a; border-left: 3px solid #f5d790; border-radius: 8px;
+  padding: 10px 12px; font-size: 12.5px; line-height: 1.6; color: #e5eefb; min-height: 68px; max-height: 98px; overflow-y: auto;
+}
+.swarm-cursor { color: #f5d790; animation: blinkCur 0.85s steps(1) infinite; margin-left: 2px; }
+@keyframes blinkCur { 50% { opacity: 0; } }
+
+.swarm-bus-box { flex: 1; min-height: 240px; }
+.swarm-handoff-list {
+  display: flex; flex-direction: column; gap: 7px; max-height: 252px; overflow-y: auto; padding-right: 4px;
+}
+.sw-handoff-item {
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 3px solid #f5d790; border-radius: 9px; padding: 7px 10px;
+  animation: slideInCard 0.22s ease;
+}
+.sw-handoff-item.is-parallel { border-left-color: #ff9b54; background: rgba(255, 155, 84, 0.08); }
+.sw-handoff-item.is-done { border-left-color: #34d399; background: rgba(52, 211, 153, 0.07); }
+@keyframes slideInCard { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.sw-handoff-top { display: flex; align-items: center; gap: 6px; font-size: 10.5px; margin-bottom: 3px; }
+.sw-proto-tag {
+  font-family: var(--mono); font-weight: 700; padding: 1px 6px; border-radius: 4px;
+  background: rgba(245, 215, 144, 0.18); color: #f5d790; font-size: 9.5px;
+}
+.sw-handoff-item.is-done .sw-proto-tag { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; }
+.sw-handoff-route { font-weight: 700; color: #f3f6fc; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-handoff-time { font-family: var(--mono); color: #8da2be; font-size: 10px; }
+.sw-handoff-msg { font-size: 11.5px; color: #c4d2e5; line-height: 1.45; }
+
+.swarm-error-box {
+  margin: 0 20px 10px; padding: 10px 14px; border-radius: 10px;
+  background: rgba(200, 62, 43, 0.2); border: 1px solid #f06a61; color: #ffd4d1; font-size: 12.5px;
+}
+
+.swarm-footer {
+  padding: 12px 20px 16px; border-top: 1px solid rgba(245, 215, 144, 0.16);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.swarm-deliverables { display: flex; gap: 7px; flex-wrap: wrap; }
+.sw-deliv-pill {
+  font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); color: #8da2be;
+  transition: all 0.25s;
+}
+.sw-deliv-pill.active {
+  background: rgba(245, 215, 144, 0.16); border-color: #f5d790; color: #ffe5a3;
+}
+.sw-deliv-pill.done {
+  background: rgba(52, 211, 153, 0.16); border-color: #34d399; color: #86efac;
+}
+.swarm-progress-row { display: flex; align-items: center; gap: 14px; }
+.swarm-progress-track { flex: 1; height: 7px; background: rgba(255, 255, 255, 0.12); border-radius: 999px; overflow: hidden; }
+.swarm-progress-fill {
+  width: 0%; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #c93b31, #f5be46, #34d399);
+  transition: width 0.35s ease;
+}
+.btn-swarm-enter {
+  background: linear-gradient(135deg, #1b6b60, #23907f); color: #fff;
+  border: 1px solid #6ee7b7; padding: 8px 16px; border-radius: 10px;
+  font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(27, 107, 96, 0.45);
+}
+.btn-swarm-enter:hover { transform: translateY(-1px); filter: brightness(1.08); }
+
+/* FLOATING MINIMIZED SWARM ISLAND DOCK */
+.swarm-mini-dock {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 125;
+  background: linear-gradient(135deg, #101b2e, #1a2d48); color: #fffdf8;
+  border: 1.5px solid #f5d790; border-radius: 999px; padding: 10px 18px;
+  display: flex; align-items: center; gap: 12px; cursor: pointer;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5), 0 0 24px rgba(245, 215, 144, 0.25);
+  font-size: 12.5px; font-weight: 600;
+}
+.mini-dock-clock { font-family: var(--mono); color: #f5d790; }
+.mini-dock-expand {
+  background: rgba(52, 211, 153, 0.2); color: #6ee7b7; padding: 3px 9px; border-radius: 999px; font-size: 11px;
+}

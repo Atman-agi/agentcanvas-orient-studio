@@ -352,11 +352,28 @@ function toast(msg, isError = false) {
   setTimeout(() => el.remove(), 4800);
 }
 
-function setBusy(on, text = "A2A 多智能體正在 Cloudflare 邊緣協同創作中...") {
+let busyTimerId = null;
+let busyStartedAt = 0;
+
+function setBusy(on, text = "多智能体正在云端协同创作中...", agentTag = "ORIENTCANVAS AI SWARM") {
   $("#busy-text").textContent = text;
+  const tagEl = $("#busy-agent-tag");
+  if (tagEl) tagEl.textContent = agentTag;
   $("#busy-banner").style.display = on ? "flex" : "none";
   const btn = $("#btn-launch-pipeline");
   if (btn) btn.disabled = on;
+  if (busyTimerId) {
+    clearInterval(busyTimerId);
+    busyTimerId = null;
+  }
+  if (on) {
+    busyStartedAt = performance.now();
+    const timerEl = $("#busy-timer");
+    if (timerEl) timerEl.textContent = "0.0s";
+    busyTimerId = setInterval(() => {
+      if (timerEl) timerEl.textContent = `${((performance.now() - busyStartedAt) / 1000).toFixed(1)}s`;
+    }, 100);
+  }
 }
 
 async function apiJson(url, opts = {}) {
@@ -1268,8 +1285,10 @@ function appendSseLine(tool, text, isDone = false) {
 }
 
 async function launchFullPipeline(payload, autoRenderFlux = true) {
-  setBusy(true, "实时流式多智能体编排启动中...");
   resetGraph("idle");
+  const launchBtn = $("#btn-launch-pipeline");
+  if (launchBtn) launchBtn.disabled = true;
+
   const feed = $("#sse-live-feed");
   if (feed) {
     feed.innerHTML = "";
@@ -1280,6 +1299,16 @@ async function launchFullPipeline(payload, autoRenderFlux = true) {
     badge.textContent = "⚡ 实时编排运行中...";
     badge.classList.add("live");
   }
+
+  // Launch Full-Stage Cinematic Multi-Agent Neural Command Theater!
+  const ipDisplay =
+    payload.ip_name ||
+    state.worldviews.find((w) => w.id === payload.ip_id)?.name_zh ||
+    "中华文化 IP";
+  window.OrientSwarmTheater?.open({
+    title: `正在启动《${ipDisplay}》多智能体协同创作流`,
+    isReplay: false,
+  });
 
   try {
     const resp = await fetch("/api/projects/stream", {
@@ -1315,28 +1344,37 @@ async function launchFullPipeline(payload, autoRenderFlux = true) {
         if (!dataStr) continue;
         const data = JSON.parse(dataStr);
 
-        if (evName === "step") {
+        if (evName === "phase") {
+          window.OrientSwarmTheater?.setPhase(data.title, data.subtitle, data.progress);
+        } else if (evName === "handoff") {
+          window.OrientSwarmTheater?.addHandoff(data);
+        } else if (evName === "token") {
+          window.OrientSwarmTheater?.pushToken(data.tool, data.chars, data.preview);
+        } else if (evName === "step") {
           const node = $(`.agent-node[data-tool="${data.tool}"]`);
           const stat = $(`#stat-${data.tool}`);
           if (node && stat) {
             if (data.state === "running") {
               node.classList.remove("done");
               node.classList.add("running");
-              stat.textContent = "运行中...";
+              stat.textContent = "⚡ 运行中...";
             } else if (data.state === "done") {
               node.classList.remove("running");
               node.classList.add("done");
               stat.textContent = `✓ ${data.latency_ms || 0}ms`;
             }
           }
-          setBusy(true, data.message || "智能体协同创作中...");
+          window.OrientSwarmTheater?.setNodeState(data.tool, data.state, {
+            latencyMs: data.latency_ms,
+            model: data.model,
+            message: data.message,
+          });
           appendSseLine(
             data.tool,
             `${data.message}${data.latency_ms ? ` (${data.latency_ms}ms · ${data.model || ""})` : ""}`,
             data.state === "done"
           );
         } else if (evName === "workspace" && data.workspace) {
-          // Progressive rendering! Show script/storyboard/compliance immediately while remaining nodes finish
           state.activeWorkspace = data.workspace;
           const eps = data.workspace.episodes || [];
           state.activeEpisodeId = eps.length ? eps[eps.length - 1].id : null;
@@ -1362,7 +1400,8 @@ async function launchFullPipeline(payload, autoRenderFlux = true) {
         badge.textContent = "✅ 多智能体协同完成 · 已归档";
         badge.classList.remove("live");
       }
-      toast(`🎉 全链路多智能体创作完成（${(totalMs / 1000).toFixed(1)}s），已包含国风视觉与商业估值！`);
+      window.OrientSwarmTheater?.complete(totalMs);
+      toast(`🎉 全链路多智能体创作完成（${(totalMs / 1000).toFixed(1)}s），已归档至云端 D1 + R2！`);
     } else if (state.activeWorkspace) {
       const listRes = await apiJson("/api/projects").catch(() => null);
       if (listRes?.projects) {
@@ -1373,6 +1412,7 @@ async function launchFullPipeline(payload, autoRenderFlux = true) {
         badge.textContent = "✅ 创作流已同步";
         badge.classList.remove("live");
       }
+      window.OrientSwarmTheater?.complete(totalMs);
     }
   } catch (err) {
     resetGraph("idle");
@@ -1380,9 +1420,10 @@ async function launchFullPipeline(payload, autoRenderFlux = true) {
       badge.textContent = "待命 · Ready";
       badge.classList.remove("live");
     }
+    window.OrientSwarmTheater?.fail(err.message);
     toast(`创作失败：${err.message}`, true);
   } finally {
-    setBusy(false);
+    if (launchBtn) launchBtn.disabled = false;
   }
 }
 
@@ -1979,7 +2020,11 @@ function wireEvents() {
     })
   );
 
-  // Cinema Animatic Theater + Commercial Valuation
+  // Cinema Animatic Theater + Multi-Agent Topology Replay + Commercial Valuation
+  $("#btn-replay-swarm")?.addEventListener("click", () => {
+    if (!state.activeWorkspace) return toast("请先选择一个云端项目", true);
+    window.OrientSwarmTheater?.replayFromWorkspace(state.activeWorkspace);
+  });
   $("#btn-open-animatic")?.addEventListener("click", () => openAnimaticTheater(false));
   $("#btn-sb-animatic")?.addEventListener("click", () => openAnimaticTheater(false));
   $("#btn-quick-webm")?.addEventListener("click", () => openAnimaticTheater(true));

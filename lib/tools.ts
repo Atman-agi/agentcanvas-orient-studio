@@ -283,6 +283,7 @@ export async function toolIpWorldviewManager(
     ip_license_type?: "public_domain" | "licensed" | "original";
     project_id?: string;
     protocol?: "a2a" | "mcp" | "workflow";
+    onProgress?: (chars: number, preview: string) => void;
   }
 ): Promise<{ worldview: IPWorldview; created_new: boolean; cache_hit: boolean; model_used: string }> {
   const t0 = Date.now();
@@ -386,7 +387,7 @@ Return strictly valid JSON with keys:
     env,
     sys,
     `IP Name: ${targetName}\nCreator Premise: ${cleanPremise || "Contemporary revitalization bridging Chinese heritage with Hong Kong & global audiences"}\nRequested License Type Hint: ${params.ip_license_type || "auto-detect accurately (public_domain for classical/historical/ICH, original for brand-new creations, licensed if modern commercial IP)"}`,
-    { maxTokens: 1800, temperature: 0.45 }
+    { maxTokens: 1600, temperature: 0.45, onProgress: params.onProgress }
   );
 
   const newId = uid("ip");
@@ -579,6 +580,7 @@ export async function toolStoryGenreEngine(
     previous_summary?: string;
     kb_context?: CulturalKBEntry[];
     protocol?: "a2a" | "mcp" | "workflow";
+    onProgress?: (chars: number, preview: string) => void;
   }
 ): Promise<{ episode: EpisodeRecord; model_used: string }> {
   const t0 = Date.now();
@@ -690,7 +692,7 @@ Write 3 crisp, cinematic scenes rich in cultural motifs and emotional punch.`;
       key_items?: string[];
       relationships?: string;
     }>;
-  }>(env, sys, userPrompt, { maxTokens: 2800, temperature: 0.6 });
+  }>(env, sys, userPrompt, { maxTokens: 2300, temperature: 0.6, onProgress: params.onProgress });
 
   const scenes: ScriptScene[] = Array.isArray(data.scenes) && data.scenes.length > 0 ? data.scenes : [];
   const markdownLines: string[] = [
@@ -847,6 +849,7 @@ export async function toolScriptStoryboardDirector(
     guofeng_style: GuofengStyle;
     shot_count?: number;
     protocol?: "a2a" | "mcp" | "workflow";
+    onProgress?: (chars: number, preview: string) => void;
   }
 ): Promise<{ shots: StoryboardShot[]; model_used: string }> {
   const t0 = Date.now();
@@ -892,7 +895,7 @@ Episode Script:
 ${params.episode.script_markdown.slice(0, 2600)}
 
 Produce ${count} cohesive, filmable storyboard shots.`,
-    { maxTokens: 2400, temperature: 0.45 }
+    { maxTokens: 2000, temperature: 0.45, onProgress: params.onProgress }
   );
 
   // Clear old shots for this episode before inserting fresh set
@@ -1112,6 +1115,7 @@ export async function toolCulturalTranslator(
     target_lang: "en" | "pt" | "yue_hk";
     target_market: TargetMarket;
     protocol?: "a2a" | "mcp" | "workflow";
+    onProgress?: (chars: number, preview: string) => void;
   }
 ): Promise<{ translation: TranslationRecord; model_used: string }> {
   const t0 = Date.now();
@@ -1176,7 +1180,7 @@ Original Script:
 ${params.episode.script_markdown.slice(0, 2800)}
 
 Provide the full cultural translation + at least 3-5 rich Cultural Allusion Annotations.`,
-    { maxTokens: 2600, temperature: 0.45 }
+    { maxTokens: 2100, temperature: 0.45, onProgress: params.onProgress }
   );
 
   const transId = uid("tr");
@@ -1246,6 +1250,7 @@ export async function toolComplianceIpAuditor(
     worldview: IPWorldview;
     target_market: TargetMarket;
     protocol?: "a2a" | "mcp" | "workflow";
+    onProgress?: (chars: number, preview: string) => void;
   }
 ): Promise<{ report: ComplianceReport; safety_score: number; model_used: string }> {
   const t0 = Date.now();
@@ -1322,7 +1327,7 @@ Primary Target Market: ${MARKET_LABELS[params.target_market] || params.target_ma
 Llama Guard 3 Result: ${guard.safe ? "SAFE" : "UNSAFE"} (${guard.raw})
 Script Content:
 ${params.episode.script_markdown.slice(0, 2400)}`,
-    { maxTokens: 2000, temperature: 0.3 }
+    { maxTokens: 1700, temperature: 0.3, onProgress: params.onProgress }
   );
 
   const provenancePayload = JSON.stringify({
@@ -1423,6 +1428,7 @@ export async function toolIpCommercialValuator(
     target_market: TargetMarket;
     genre: StoryGenre;
     protocol?: "a2a" | "mcp" | "workflow";
+    onProgress?: (chars: number, preview: string) => void;
   }
 ): Promise<{ report: CommercialReport; model_used: string }> {
   const t0 = Date.now();
@@ -1481,7 +1487,7 @@ Logline: ${params.episode.logline}
 Hong Kong / GBA Bridge: ${params.worldview.hk_gba_bridge}
 
 Provide 4 tailored distribution_channels (covering global streaming/short-video, HK/GBA/Mainland, and EdTech/cultural platforms) and 3 realistic licensing_tiers.`,
-    { maxTokens: 2000, temperature: 0.45 }
+    { maxTokens: 1700, temperature: 0.45, onProgress: params.onProgress }
   );
 
   const id = uid("com");

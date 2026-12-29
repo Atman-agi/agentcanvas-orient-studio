@@ -163,62 +163,124 @@ export function extractJsonFromText<T>(raw: string): T {
 }
 
 /**
- * Structured JSON LLM runner:
- * Primary: DeepSeek API (deepseek-chat) when env.DEEPSEEK_API_KEY secret is configured
- * Fallback: Cloudflare Workers AI (llama-3.3-70b / llama-4-scout) for zero-downtime edge resilience
+ * Extract readable creative snippet from streaming JSON text for live Multi-Agent Theater display
+ */
+function extractReadablePreview(raw: string): string {
+  // Pull the latest Chinese/English string value being written inside the JSON stream
+  const matches = raw.match(/"([^"\\]{6,140})"/g);
+  if (!matches || !matches.length) return "";
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const val = matches[i].slice(1, -1).replace(/\\n/g, " ").trim();
+    // Skip pure schema key names
+    if (!/^[a-z0-9_]+$/.test(val) && val.length >= 6) {
+      return val.slice(0, 96);
+    }
+  }
+  return "";
+}
+
+/**
+ * Structured JSON LLM runner with Real-Time DeepSeek SSE Streaming (`stream: true`):
+ * Primary: DeepSeek API (`deepseek-chat`, streaming SSE so peak-hour keep-alives never stall TCP
+ *          and live token snippets flow straight into the Multi-Agent Command Theater!)
+ * Fallback: Cloudflare Workers AI (`llama-3.3-70b` / `llama-4-scout`) for zero-downtime edge resilience
  */
 export async function runLLMJson<T>(
   env: EnvBindings,
   systemPrompt: string,
   userPrompt: string,
-  opts: { maxTokens?: number; temperature?: number; preferModel?: string } = {}
+  opts: {
+    maxTokens?: number;
+    temperature?: number;
+    preferModel?: string;
+    onProgress?: (chars: number, preview: string) => void;
+  } = {}
 ): Promise<{ data: T; model: string; latencyMs: number }> {
-  const maxTokens = opts.maxTokens ?? 2800;
+  const maxTokens = opts.maxTokens ?? 2200;
   const temperature = opts.temperature ?? 0.55;
-  const fullSystem = `${systemPrompt}\n\nCRITICAL OUTPUT CONTRACT: Respond with ONLY a single strictly valid JSON object. Do NOT include markdown code fences, commentary, or trailing commas. Escape newlines inside JSON string values as \\n.`;
+  const fullSystem = `${systemPrompt}\n\nCRITICAL OUTPUT CONTRACT: Respond with ONLY a single strictly valid JSON object. Do NOT include markdown code fences, commentary, or trailing commas. Escape newlines inside JSON string values as \\n. Keep values vivid, literary, and concise so the JSON finishes cleanly within the token budget.`;
 
   const errors: string[] = [];
 
-  // 1) Primary: DeepSeek API (Superior Chinese/Cantonese literary craft, allusions & structured JSON)
+  // 1) Primary: DeepSeek API via SSE Streaming (`stream: true`)
   if (env.DEEPSEEK_API_KEY && !opts.preferModel) {
     const baseUrl = (env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "");
     const dsModel = env.DEEPSEEK_MODEL || MODELS.DEEPSEEK_PRIMARY;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const t0 = Date.now();
-      try {
-        const resp = await fetch(`${baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
-          },
-          signal: AbortSignal.timeout(48000),
-          body: JSON.stringify({
-            model: dsModel,
-            messages: [
-              { role: "system", content: fullSystem },
-              { role: "user", content: userPrompt },
-            ],
-            response_format: { type: "json_object" },
-            max_tokens: attempt === 0 ? Math.max(maxTokens, 3200) : 4096,
-            temperature: attempt === 0 ? temperature : Math.max(0.25, temperature - 0.15),
-            stream: false,
-          }),
-        });
-        if (!resp.ok) {
-          const errText = await resp.text().catch(() => "");
-          throw new Error(`DeepSeek HTTP ${resp.status}: ${errText.slice(0, 180)}`);
-        }
-        const json = (await resp.json()) as {
-          choices?: Array<{ message?: { content?: string | null }; finish_reason?: string }>;
-        };
-        const content = json.choices?.[0]?.message?.content || "";
-        if (!content) throw new Error("DeepSeek returned empty content");
-        const data = extractJsonFromText<T>(content);
-        return { data, model: `deepseek/${dsModel}`, latencyMs: Date.now() - t0 };
-      } catch (err) {
-        errors.push(`DeepSeek#${attempt + 1}: ${err instanceof Error ? err.message : String(err)}`);
+    const t0 = Date.now();
+    try {
+      const resp = await fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
+        },
+        signal: AbortSignal.timeout(55000),
+        body: JSON.stringify({
+          model: dsModel,
+          messages: [
+            { role: "system", content: fullSystem },
+            { role: "user", content: userPrompt },
+          ],
+          response_format: { type: "json_object" },
+          max_tokens: maxTokens,
+          temperature,
+          stream: true,
+        }),
+      });
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => "");
+        throw new Error(`DeepSeek HTTP ${resp.status}: ${errText.slice(0, 180)}`);
       }
+      if (!resp.body) {
+        throw new Error("DeepSeek stream body unavailable");
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let sseBuf = "";
+      let assembled = "";
+      let lastEmitAt = 0;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        sseBuf += decoder.decode(value, { stream: true });
+        const lines = sseBuf.split("\n");
+        sseBuf = lines.pop() || "";
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line || line.startsWith(":")) continue; // DeepSeek peak-hour `: keep-alive`
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (payload === "[DONE]") continue;
+          try {
+            const chunk = JSON.parse(payload) as {
+              choices?: Array<{ delta?: { content?: string | null } }>;
+            };
+            const delta = chunk.choices?.[0]?.delta?.content;
+            if (delta) {
+              assembled += delta;
+              const now = Date.now();
+              if (opts.onProgress && now - lastEmitAt >= 380) {
+                lastEmitAt = now;
+                opts.onProgress(assembled.length, extractReadablePreview(assembled));
+              }
+            }
+          } catch {
+            // Skip malformed partial chunk
+          }
+        }
+      }
+
+      if (!assembled.trim()) throw new Error("DeepSeek stream returned empty content");
+      if (opts.onProgress) {
+        opts.onProgress(assembled.length, extractReadablePreview(assembled));
+      }
+      const data = extractJsonFromText<T>(assembled);
+      return { data, model: `deepseek/${dsModel}`, latencyMs: Date.now() - t0 };
+    } catch (err) {
+      errors.push(`DeepSeek: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

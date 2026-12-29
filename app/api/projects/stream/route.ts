@@ -13,11 +13,11 @@ import {
 import type { GuofengStyle, NarrativeMode, StoryGenre, TargetMarket } from "@/lib/types";
 
 /**
- * Real-Time Server-Sent Events (SSE) Streaming Multi-Agent Orchestrator!
- * - Bounded concurrency (<=3 simultaneous upstream calls) to stay well within Cloudflare Workers connection limits
- * - 3.5s SSE keepalive heartbeats to prevent proxy/browser idle timeouts
- * - Progressive workspace snapshots emitted after Step 3 & Step 4 so the UI updates live
- * - Isolated per-branch fault tolerance so a single upstream hiccup never aborts the entire creation pipeline
+ * Real-Time Server-Sent Events (SSE) Streaming Multi-Agent Orchestrator v2!
+ * - Emits live `phase`, `handoff`, `step`, `token`, `workspace`, and `complete` frames
+ * - Streams real DeepSeek V3 token progress snippets straight into the Multi-Agent Neural Command Theater
+ * - Bounded concurrency (<=3 simultaneous upstream calls) + 3s SSE keepalives
+ * - Auto-cleans orphaned stub projects if early generation ever fails
  */
 export async function POST(request: Request) {
   const env = getEnv();
@@ -63,12 +63,14 @@ export async function POST(request: Request) {
         safeEnqueue(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       };
 
-      // Keepalive heartbeat every 3.5s so edge/proxy/browser never drops long multi-agent runs
       const heartbeat = setInterval(() => {
         safeEnqueue(`: keepalive ${Date.now()}\n\n`);
-      }, 3500);
+      }, 3000);
 
       const tStart = Date.now();
+      let projectId = "";
+      let episodeCreated = false;
+
       try {
         const genre: StoryGenre = body.genre || "short_drama";
         const audience = sanitizeAndFirewallInput(body.audience || "全球Z世代文化受众与影视爱好者").clean;
@@ -76,9 +78,21 @@ export async function POST(request: Request) {
         const narrativeMode: NarrativeMode = body.narrative_mode || "hk_cantonese_gba";
         const guofengStyle: GuofengStyle = body.guofeng_style || "lingnan_neon_guofeng";
         const premise = sanitizeAndFirewallInput(body.premise || "").clean;
-        const projectId = uid("prj");
+        projectId = uid("prj");
 
-        // STEP 1: IP Worldview Architect
+        // PHASE 1: WORLDVIEW & CULTURAL KNOWLEDGE BASE
+        send("phase", {
+          phase: 1,
+          title: "阶段 1 / 4 · 世界观架构与典籍溯源",
+          subtitle: "总控编排器正在唤醒 IP 世界观架构师与中华文化典籍考证官...",
+          progress: 8,
+        });
+        send("handoff", {
+          from: "总控编排器",
+          to: "IP 世界观架构师",
+          protocol: "A2A",
+          summary: `启动《${body.ip_name || body.ip_id || "中华文化IP"}》世界观圣经检索与角色 Visual DNA 锚点锁定`,
+        });
         send("step", {
           tool: "ip_worldview_manager",
           state: "running",
@@ -92,6 +106,9 @@ export async function POST(request: Request) {
           ip_license_type: body.ip_license_type,
           project_id: projectId,
           protocol: "a2a",
+          onProgress: (chars, preview) => {
+            send("token", { tool: "ip_worldview_manager", chars, preview });
+          },
         });
 
         await env.DB.prepare(
@@ -119,14 +136,20 @@ export async function POST(request: Request) {
           state: "done",
           latency_ms: Date.now() - t1,
           model: wvModel,
-          message: `已锁定《${worldview.name_zh}》世界观圣经与 ${worldview.characters.length} 位核心角色视觉 DNA`,
+          message: `已锁定《${worldview.name_zh}》世界观圣经与 ${worldview.characters.length} 位角色 DNA`,
         });
 
-        // STEP 2: Chinese Cultural Knowledge Base MCP (BGE-M3)
+        // STEP 2: Cultural KB MCP
+        send("handoff", {
+          from: "IP 世界观架构师",
+          to: "中华典籍考证官",
+          protocol: "MCP",
+          summary: `移交《${worldview.name_zh}》核心文化意象，执行权威古籍与 UNESCO 非遗出处核验`,
+        });
         send("step", {
           tool: "cultural_kb_verifier",
           state: "running",
-          message: "正在调用 BGE-M3 检索中华文化权威典籍与非遗档案出处...",
+          message: "正在检索中华文化权威典籍与非遗档案出处...",
         });
         const t2 = Date.now();
         const kbAudit = await toolCulturalKbVerifier(env, {
@@ -140,14 +163,26 @@ export async function POST(request: Request) {
           state: "done",
           latency_ms: Date.now() - t2,
           model: kbAudit.model_used,
-          message: `命中 ${kbAudit.verified_citations.length} 条权威出处（考证准确率 ${kbAudit.accuracy_score}%）`,
+          message: `命中 ${kbAudit.verified_citations.length} 条权威出处（考证率 ${kbAudit.accuracy_score}%）`,
         });
 
-        // STEP 3: Multi-Genre Story Writer (DeepSeek V3)
+        // PHASE 2: MULTI-GENRE STORY SCRIPT
+        send("phase", {
+          phase: 2,
+          title: "阶段 2 / 4 · 多体裁剧本流式创作",
+          subtitle: "DeepSeek-V3 主编剧正在融合典籍出处与角色长期记忆，实时生成多场次剧本...",
+          progress: 26,
+        });
+        send("handoff", {
+          from: "中华典籍考证官",
+          to: "多体裁主编剧",
+          protocol: "A2A",
+          summary: `注入 ${kbAudit.verified_citations.length} 条一级古籍引证与角色性格设定，开启流式剧本创作`,
+        });
         send("step", {
           tool: "story_genre_engine",
           state: "running",
-          message: "DeepSeek 主编剧引擎正在创作多场次剧本与港式粤语对白...",
+          message: "DeepSeek-V3 主编剧正在流式创作多场次剧本与港式粤语对白...",
         });
         const t3 = Date.now();
         const { episode, model_used: storyModel } = await toolStoryGenreEngine(env, {
@@ -161,7 +196,11 @@ export async function POST(request: Request) {
           episode_num: 1,
           kb_context: kbAudit.matched_entries,
           protocol: "a2a",
+          onProgress: (chars, preview) => {
+            send("token", { tool: "story_genre_engine", chars, preview });
+          },
         });
+        episodeCreated = true;
 
         await env.DB.prepare(
           "UPDATE projects SET title_zh = ?, title_en = ?, status = 'ready', updated_at = CURRENT_TIMESTAMP WHERE id = ?"
@@ -174,31 +213,42 @@ export async function POST(request: Request) {
           state: "done",
           latency_ms: Date.now() - t3,
           model: storyModel,
-          message: `已完成《${episode.title_zh}》（${episode.scenes.length} 场次，设定一致率 ${episode.continuity_check.score}%）`,
+          message: `已完成《${episode.title_zh}》（${episode.scenes.length} 场次 · 设定一致率 ${episode.continuity_check.score}%）`,
         });
 
-        // Progressive UI Snapshot #1: User immediately sees the new project & script!
         const partialWs1 = await loadFullProjectWorkspace(env, projectId);
         if (partialWs1) {
           send("workspace", { stage: "script", workspace: partialWs1 });
         }
 
-        // STEP 4A: Bounded Parallel Wave 1 (Strictly <= 3 concurrent outbound calls!)
-        // Storyboard Director + Primary English Translation + Compliance & IP Auditor
+        // PHASE 3: PARALLEL MULTI-AGENT FAN-OUT (WAVE 1: 3 AGENTS SIMULTANEOUSLY!)
+        send("phase", {
+          phase: 3,
+          title: "阶段 3 / 4 · 多智能体并行协同风暴 (×4 专家并发)",
+          subtitle: "总控编排器同步唤醒分镜导演、四语文化译介官、合规审计官与商业估值官并行作业！",
+          progress: 50,
+        });
+        send("handoff", {
+          from: "多体裁主编剧",
+          to: "分镜导演 + 文化译介官 + 合规审计官",
+          protocol: "PARALLEL ×3",
+          summary: `广播《${episode.title_zh}》成稿，3 路智能体并发生成 4 镜镜头语言、英文译介与五大市场合规审计`,
+        });
+
         send("step", {
           tool: "script_storyboard_director",
           state: "running",
-          message: "分镜导演正在设计景别/机位/运镜与国风视觉提示词...",
+          message: "分镜导演正在设计 4 镜电影景别、运镜与角色 DNA 提示词...",
         });
         send("step", {
           tool: "cultural_translator",
           state: "running",
-          message: "文化译介官正在生成多语出海译文与典故注释...",
+          message: "文化译介官正在生成英文/粤语/葡语译文与典故注释...",
         });
         send("step", {
           tool: "compliance_ip_auditor",
           state: "running",
-          message: "安全与合规官正在运行 Llama Guard 3 与五大市场禁忌预审...",
+          message: "合规与安全官正在执行 HK Cap.528 与五大市场禁忌预审...",
         });
 
         const t4a = Date.now();
@@ -213,6 +263,9 @@ export async function POST(request: Request) {
                 guofeng_style: guofengStyle,
                 shot_count: 4,
                 protocol: "a2a",
+                onProgress: (chars, preview) => {
+                  send("token", { tool: "script_storyboard_director", chars, preview });
+                },
               });
               send("step", {
                 tool: "script_storyboard_director",
@@ -240,9 +293,12 @@ export async function POST(request: Request) {
                 target_lang: "en",
                 target_market: targetMarket,
                 protocol: "a2a",
+                onProgress: (chars, preview) => {
+                  send("token", { tool: "cultural_translator", chars, preview });
+                },
               });
             } catch {
-              // Non-fatal: continue remaining languages
+              // Non-fatal
             }
           })(),
           (async () => {
@@ -254,13 +310,16 @@ export async function POST(request: Request) {
                 worldview,
                 target_market: targetMarket,
                 protocol: "a2a",
+                onProgress: (chars, preview) => {
+                  send("token", { tool: "compliance_ip_auditor", chars, preview });
+                },
               });
               send("step", {
                 tool: "compliance_ip_auditor",
                 state: "done",
                 latency_ms: Date.now() - tc,
                 model: res.model_used,
-                message: `合规预审通过（Llama Guard: ${res.report.llama_guard_safe ? "SAFE" : "ALERT"} · 风险 ${res.report.overall_risk_level} · SHA-256 已签发）`,
+                message: `合规通过（Guard: ${res.report.llama_guard_safe ? "SAFE" : "ALERT"} · ${res.report.overall_risk_level} · SHA-256 已签发）`,
               });
             } catch (e) {
               send("step", {
@@ -274,8 +333,19 @@ export async function POST(request: Request) {
           })(),
         ]);
 
-        // STEP 4B: Bounded Parallel Wave 2 (Strictly <= 3 concurrent outbound calls!)
-        // Optional Cantonese + Optional Portuguese + Commercial & ESG Valuator
+        // WAVE 2: Optional Cantonese / Portuguese + Commercial & ESG Valuator (<=3 concurrent!)
+        send("handoff", {
+          from: "总控编排器",
+          to: "商业估值与 ESG 官 + 粤/葡译介官",
+          protocol: "PARALLEL ×3",
+          summary: "同步测算跨平台商业发行矩阵、B2B 授权估值、ROI 降本与粤语/葡语文化适配",
+        });
+        send("step", {
+          tool: "ip_commercial_valuator",
+          state: "running",
+          message: "商业策略官正在测算全球发行渠道、授权报价与 ESG 价值...",
+        });
+
         const wave2Tasks: Promise<unknown>[] = [];
         const completedLangs = ["EN"];
 
@@ -288,6 +358,9 @@ export async function POST(request: Request) {
               target_lang: "yue_hk",
               target_market: "hk_gba",
               protocol: "a2a",
+              onProgress: (chars, preview) => {
+                send("token", { tool: "cultural_translator", chars, preview });
+              },
             })
               .then(() => completedLangs.push("YUE_HK"))
               .catch(() => {})
@@ -302,6 +375,9 @@ export async function POST(request: Request) {
               target_lang: "pt",
               target_market: "lusophone",
               protocol: "a2a",
+              onProgress: (chars, preview) => {
+                send("token", { tool: "cultural_translator", chars, preview });
+              },
             })
               .then(() => completedLangs.push("PT"))
               .catch(() => {})
@@ -319,16 +395,25 @@ export async function POST(request: Request) {
                 target_market: targetMarket,
                 genre,
                 protocol: "a2a",
+                onProgress: (chars, preview) => {
+                  send("token", { tool: "ip_commercial_valuator", chars, preview });
+                },
               });
               send("step", {
                 tool: "ip_commercial_valuator",
                 state: "done",
                 latency_ms: Date.now() - tcom,
                 model: res.model_used,
-                message: `商业估值与 ESG 报告完成（商业就绪度 ${res.report.commercial_readiness_score}/100 · 降本 ${res.report.cost_efficiency.cost_reduction_pct}）`,
+                message: `商业就绪度 ${res.report.commercial_readiness_score}/100 · 综合降本 ${res.report.cost_efficiency.cost_reduction_pct}`,
               });
             } catch {
-              // Non-fatal: user can trigger anytime in Commercial tab
+              send("step", {
+                tool: "ip_commercial_valuator",
+                state: "done",
+                latency_ms: Date.now() - tcom,
+                model: "retryable",
+                message: "商业估值可在商业页一键补全",
+              });
             }
           })()
         );
@@ -339,21 +424,32 @@ export async function POST(request: Request) {
           state: "done",
           latency_ms: Date.now() - t4a,
           model: "deepseek/deepseek-chat",
-          message: `已完成 ${completedLangs.join(" + ")} 文化译介与典故注释`,
+          message: `已完成 ${completedLangs.join(" + ")} 多语译介与典故注释`,
         });
 
-        // Progressive UI Snapshot #2: Storyboard, Translations, Compliance & Commercial are ALL live!
         const partialWs2 = await loadFullProjectWorkspace(env, projectId);
         if (partialWs2) {
           send("workspace", { stage: "artifacts", workspace: partialWs2 });
         }
 
-        // STEP 5: Flux Guofeng Artwork Rendering -> R2 + Vision Consistency Check (batches of 2 inside tool)
+        // PHASE 4: MULTIMODAL GUOFENG VISUAL STUDIO -> CLOUDFLARE R2
         if (body.include_flux !== false) {
+          send("phase", {
+            phase: 4,
+            title: "阶段 4 / 4 · 国风视觉工坊渲染与 R2 云归档",
+            subtitle: "正在基于锁定角色 Visual DNA 绘制 4 镜国风分镜画作并执行跨场景一致性核验...",
+            progress: 82,
+          });
+          send("handoff", {
+            from: "分镜镜头导演",
+            to: "国风视觉工坊",
+            protocol: "MCP → R2",
+            summary: "移交 4 镜锁定 DNA 英文分镜提示词，执行高清国风绘制与跨场景一致率核验",
+          });
           send("step", {
             tool: "guofeng_visual_studio",
             state: "running",
-            message: "Flux 国风视觉工坊正在渲染 4 镜高清国风分镜并执行跨场景一致性核验...",
+            message: "国风视觉工坊正在渲染 4 镜分镜画面并持久化至 Cloudflare R2...",
           });
           const tv = Date.now();
           try {
@@ -368,7 +464,7 @@ export async function POST(request: Request) {
               state: "done",
               latency_ms: Date.now() - tv,
               model: vis.model_used,
-              message: `${vis.rendered_shots.filter((s) => s.image_url).length} 镜国风画作已归档至云端 R2 · 跨场景角色一致率 ${vis.average_consistency}%（≥75% 达标）`,
+              message: `${vis.rendered_shots.filter((s) => s.image_url).length} 镜国风画作已归档至云端 R2 · 跨场景一致率 ${vis.average_consistency}%（≥75% 达标）`,
             });
           } catch (e) {
             send("step", {
@@ -376,7 +472,7 @@ export async function POST(request: Request) {
               state: "done",
               latency_ms: Date.now() - tv,
               model: "retryable",
-              message: `国风画面渲染部分完成，可在分镜页一键补全：${e instanceof Error ? e.message.slice(0, 60) : "timeout"}`,
+              message: `国风渲染部分完成：${e instanceof Error ? e.message.slice(0, 60) : "timeout"}`,
             });
           }
         }
@@ -388,14 +484,25 @@ export async function POST(request: Request) {
           tool_name: "create_full_ip_pipeline_sse",
           status: "success",
           latency_ms: Date.now() - tStart,
-          model_used: "deepseek + qwen + cloudflare-ai-swarm",
+          model_used: "deepseek-stream + qwen-audio-3.1 + cloudflare-edge",
           input_summary: `${worldview.name_zh} [${genre}] -> ${targetMarket}`,
           output_summary: `Real-time SSE A2A pipeline finished in ${Date.now() - tStart}ms`,
+        });
+
+        send("phase", {
+          phase: 5,
+          title: "全链路多智能体协同创作完成！",
+          subtitle: "剧本、分镜画作、多语译介、合规证书与商业估值已全部真实归档至 Cloudflare D1 + R2",
+          progress: 100,
         });
 
         const workspace = await loadFullProjectWorkspace(env, projectId);
         send("complete", { ok: true, latency_ms: Date.now() - tStart, workspace });
       } catch (err) {
+        // Clean up empty stub project if failure happened before an episode was generated
+        if (projectId && !episodeCreated) {
+          await env.DB.prepare("DELETE FROM projects WHERE id = ?").bind(projectId).run().catch(() => {});
+        }
         send("error", { message: err instanceof Error ? err.message : "Streaming orchestration error" });
       } finally {
         clearInterval(heartbeat);

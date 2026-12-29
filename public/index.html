@@ -214,7 +214,10 @@
         <div class="canvas-card dag-card">
           <div class="dag-header">
             <span class="eyebrow" style="margin:0;">LIVE MULTI-AGENT ORCHESTRATION DAG · 9 MODULAR MCP TOOLS</span>
-            <span class="dag-badge" id="dag-status-badge">待命 · Ready</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-dag-replay" id="btn-replay-swarm" title="在多智能体神经拓扑指挥舱中可视化回放当前项目的真实云端协作轨迹">🔭 协作拓扑回放</button>
+              <span class="dag-badge" id="dag-status-badge">待命 · Ready</span>
+            </div>
           </div>
 
           <div class="a2a-graph" id="a2a-graph">
@@ -669,13 +672,90 @@
     </div>
   </div>
 
-  <!-- TOAST / LOADING OVERLAY -->
-  <div id="toast-container" class="toast-container"></div>
-  <div id="busy-banner" class="busy-banner" style="display:none;">
-    <div class="spinner"></div>
-    <div id="busy-text">多智能体正在云端协同创作中...</div>
+  <!-- MULTI-AGENT NEURAL ORCHESTRATION COMMAND THEATER -->
+  <div id="swarm-theater" class="swarm-theater-backdrop" role="dialog" aria-modal="true">
+    <div class="swarm-theater-shell">
+      <div class="swarm-header">
+        <div class="swarm-header-left">
+          <div class="swarm-live-beacon"><span class="beacon-dot"></span> LIVE MULTI-AGENT SWARM · A2A v0.3 + 9 MCP TOOLS</div>
+          <h3 id="swarm-phase-title" class="swarm-title">多智能体神经拓扑编排启动中...</h3>
+          <p id="swarm-phase-sub" class="swarm-sub">正在唤醒专业创作智能体矩阵，端到端并行生成文化 IP 资产...</p>
+        </div>
+        <div class="swarm-header-right">
+          <div class="swarm-stat-chip" id="swarm-active-count">● 初始化拓扑中...</div>
+          <div class="swarm-clock-chip" id="swarm-clock">00:00.0</div>
+          <button type="button" class="btn-swarm-ghost" id="btn-swarm-minimize">⬇ 最小化灵动条</button>
+          <button type="button" class="btn-swarm-ghost" id="btn-swarm-close">✕</button>
+        </div>
+      </div>
+
+      <div class="swarm-body">
+        <div class="swarm-canvas-wrap">
+          <svg id="swarm-topology-svg" viewBox="0 0 840 430" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+
+        <div class="swarm-telemetry-col">
+          <div class="swarm-stream-box">
+            <div class="swarm-box-head">
+              <span id="swarm-token-agent">⚡ 实时思维与流式产出</span>
+              <span class="swarm-chars-pill" id="swarm-token-chars">0 chars</span>
+            </div>
+            <div class="swarm-token-body">
+              <span id="swarm-token-text">智能体思考与结构化创作内容将在此实时流式呈现...</span><span class="swarm-cursor">▊</span>
+            </div>
+          </div>
+
+          <div class="swarm-bus-box">
+            <div class="swarm-box-head">
+              <span>🤝 智能体间 A2A / MCP 实时交接总线</span>
+              <span style="color:#5ce1b8;font-size:10px;">LIVE BUS</span>
+            </div>
+            <div id="swarm-handoff-list" class="swarm-handoff-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="swarm-error-box" class="swarm-error-box" style="display:none;"></div>
+
+      <div class="swarm-footer">
+        <div class="swarm-deliverables">
+          <span class="sw-deliv-pill" id="deliv-wv">📜 世界观圣经</span>
+          <span class="sw-deliv-pill" id="deliv-kb">🏛️ 典籍考证</span>
+          <span class="sw-deliv-pill" id="deliv-script">📝 多场次剧本</span>
+          <span class="sw-deliv-pill" id="deliv-sb">🎬 分镜与画作</span>
+          <span class="sw-deliv-pill" id="deliv-trans">🌍 多语译介</span>
+          <span class="sw-deliv-pill" id="deliv-cmp">🛡️ 合规审计</span>
+          <span class="sw-deliv-pill" id="deliv-com">💎 商业与 ESG</span>
+        </div>
+        <div class="swarm-progress-row">
+          <div class="swarm-progress-track"><div id="swarm-progress-fill" class="swarm-progress-fill"></div></div>
+          <button type="button" id="swarm-done-btn" class="btn-swarm-enter" style="display:none;">✨ 进入工作室检视成果</button>
+        </div>
+      </div>
+    </div>
   </div>
 
+  <!-- FLOATING MINIMIZED SWARM ISLAND DOCK -->
+  <button type="button" id="swarm-mini-dock" class="swarm-mini-dock" style="display:none;" title="点击重新展开多智能体神经拓扑指挥舱">
+    <span class="neural-eq"><i></i><i></i><i></i><i></i><i></i></span>
+    <span id="mini-dock-status">多智能体并行协同中...</span>
+    <span id="mini-dock-clock" class="mini-dock-clock">00:00.0</span>
+    <span class="mini-dock-expand">展开指挥舱 ↗</span>
+  </button>
+
+  <!-- TOAST / NEURAL PULSE ACTIVITY DOCK (ZERO BORING SPINNERS!) -->
+  <div id="toast-container" class="toast-container"></div>
+  <div id="busy-banner" class="busy-banner neural-dock" style="display:none;">
+    <div class="neural-orb"><span></span><span></span></div>
+    <span class="neural-eq"><i></i><i></i><i></i><i></i><i></i></span>
+    <div class="busy-copy">
+      <span class="busy-agent-tag" id="busy-agent-tag">ORIENTCANVAS AI SWARM</span>
+      <div id="busy-text">多智能体正在云端协同创作中...</div>
+    </div>
+    <span class="busy-timer" id="busy-timer">0.0s</span>
+  </div>
+
+  <script src="/swarm-theater.js"></script>
   <script src="/animatic.js"></script>
   <script src="/app.js"></script>
 </body>
