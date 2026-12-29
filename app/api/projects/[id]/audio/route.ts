@@ -19,10 +19,11 @@ export async function POST(
       lang?: AudioLang;
       voice?: string;
       text?: string;
+      character_name?: string;
+      character_index?: number;
     };
 
     const lang: AudioLang = body.lang || "yue_hk";
-    const voice = body.voice || "longanqian_v3.1";
     const ep = body.episode_id
       ? ws.episodes.find((e) => e.id === body.episode_id) || ws.episodes[ws.episodes.length - 1]
       : ws.episodes[ws.episodes.length - 1];
@@ -30,20 +31,21 @@ export async function POST(
     let text = body.text ? sanitizeAndFirewallInput(body.text).clean : "";
     if (!text) {
       if (lang === "en" || lang === "pt") {
-        const trans = ws.translations.find((t) => t.episode_id === ep.id && t.target_lang === lang)
-          || ws.translations.find((t) => t.target_lang === lang);
+        const trans =
+          ws.translations.find((t) => t.episode_id === ep.id && t.target_lang === lang) ||
+          ws.translations.find((t) => t.target_lang === lang);
         text = trans?.translated_script || ep.logline || ep.title_en;
       } else if (lang === "yue_hk") {
         const yueLines = (ep.scenes || [])
           .flatMap((s) => (s.dialogues || []).map((d) => d.cantonese_alt || d.line))
           .filter(Boolean);
         const yueTrans = ws.translations.find((t) => t.episode_id === ep.id && t.target_lang === "yue_hk");
-        text = yueLines.length > 0 ? yueLines.join(" ") : (yueTrans?.translated_script || ep.logline);
+        text = yueLines.length > 0 ? yueLines.join(" ") : yueTrans?.translated_script || ep.logline;
       } else {
         const lines = (ep.scenes || [])
-          .flatMap((s) => [s.action, ...(s.dialogues || []).map((d) => `${d.character}：${d.line}`)])
+          .flatMap((s) => (s.dialogues || []).map((d) => d.line))
           .filter(Boolean);
-        text = lines.join(" ");
+        text = lines.length > 0 ? lines.join(" ") : ep.logline;
       }
     }
 
@@ -52,7 +54,9 @@ export async function POST(
       episode_id: ep.id,
       text,
       lang,
-      voice,
+      voice: body.voice,
+      character_name: body.character_name,
+      character_index: body.character_index,
       protocol: "a2a",
     });
 

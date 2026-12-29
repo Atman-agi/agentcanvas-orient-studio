@@ -1467,79 +1467,168 @@ async function generateCharacterPortrait(charIdx) {
 }
 
 // ============================================================================
-// MULTI-CHARACTER AUDIO DRAMA SEQUENCER (Alternating Qwen-Audio 3.1 Voices!)
+// FULL-SCRIPT MULTI-CHARACTER AUDIO SEQUENCER + WAV STITCHER (ZERO TRUNCATION!)
+// Distinct Male/Female/Elder/Scholar/Child Qwen-Audio 3.1 Voices + Gapless Prefetch
 // ============================================================================
 let dramaAbort = false;
+let stitchedBlobUrl = null;
 
-async function playMultiCharacterDrama() {
+function concatWavArrayBuffers(buffers) {
+  const valid = buffers.filter((b) => b && b.byteLength > 44);
+  if (!valid.length) return null;
+  const pcmTotal = valid.reduce((sum, b) => sum + (b.byteLength - 44), 0);
+  const out = new Uint8Array(44 + pcmTotal);
+  out.set(new Uint8Array(valid[0], 0, 44), 0);
+  const view = new DataView(out.buffer);
+  view.setUint32(4, 36 + pcmTotal, true);
+  view.setUint32(40, pcmTotal, true);
+  let offset = 44;
+  for (const b of valid) {
+    const pcm = new Uint8Array(b, 44);
+    out.set(pcm, offset);
+    offset += pcm.byteLength;
+  }
+  return new Blob([out], { type: "audio/wav" });
+}
+
+function buildEpisodeVoiceSegments(ep, lang) {
+  const segments = [];
+  let dlgIdx = 0;
+  const charIndexMap = {};
+  let nextCharIdx = 0;
+
+  for (const sc of ep.scenes || []) {
+    for (const d of sc.dialogues || []) {
+      const charName = d.character || "旁白";
+      if (charIndexMap[charName] === undefined) {
+        charIndexMap[charName] = nextCharIdx++;
+      }
+      // Strictly honor the selected language!
+      const text = lang === "yue_hk" ? (d.cantonese_alt || d.line) : d.line;
+      if (text && text.trim()) {
+        segments.push({
+          dlgIdx,
+          character: charName,
+          characterIndex: charIndexMap[charName],
+          text: text.trim(),
+          lang,
+        });
+      }
+      dlgIdx++;
+    }
+  }
+  return segments;
+}
+
+async function playFullEpisodeVoiceover(lang, forceMultiVoice = true) {
   const ws = state.activeWorkspace;
   const ep = getActiveEpisode();
   if (!ws || !ep) return;
   dramaAbort = false;
 
-  const lines = [];
-  let idx = 0;
-  for (const sc of ep.scenes || []) {
-    for (const d of sc.dialogues || []) {
-      lines.push({
-        idx: idx++,
-        character: d.character,
-        text: d.cantonese_alt || d.line,
-        lang: d.cantonese_alt ? "yue_hk" : "zh",
-      });
-    }
-  }
-  if (!lines.length) return toast("本集暂无对白可演绎", true);
+  const langLabel = { yue_hk: "香港粤语", zh: "标准国语", en: "English", pt: "Português" }[lang] || lang;
+  const selectedVoice = $("#voice-select")?.value || "auto";
+  const useMultiVoice = forceMultiVoice || selectedVoice === "auto";
+  const segments = buildEpisodeVoiceSegments(ep, lang);
 
-  const charVoiceMap = {};
-  const voices = ["longanqian_v3.1", "longanfengyue_v3.1"];
-  let vIdx = 0;
-  for (const l of lines) {
-    if (!charVoiceMap[l.character]) {
-      charVoiceMap[l.character] = voices[vIdx % voices.length];
-      vIdx++;
-    }
-  }
+  if (!segments.length) return toast("本集暂无对白可演播", true);
 
-  toast(`🎭 启动多角色有声剧演播（共 ${lines.length} 句对白，自动分配双角色声线）...`);
   const bar = $("#studio-audio-bar");
   const player = $("#studio-audio-player");
   const label = $("#studio-audio-label");
   const dl = $("#studio-audio-dl");
 
-  for (const item of lines.slice(0, 6)) {
+  toast(`🎭 启动完整剧集${langLabel}演播（共 ${segments.length} 句完整对白 · ${useMultiVoice ? "男女/老少自动分声线" : selectedVoice}，绝不截断）...`);
+
+  const fetchSegment = (seg) =>
+    apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
+      method: "POST",
+      body: JSON.stringify({
+        episode_id: ep.id,
+        lang: seg.lang,
+        voice: useMultiVoice ? undefined : selectedVoice,
+        character_name: useMultiVoice ? seg.character : undefined,
+        character_index: seg.characterIndex,
+        text: seg.text,
+      }),
+    });
+
+  const wavBuffers = [];
+  let nextPromise = fetchSegment(segments[0]);
+
+  for (let i = 0; i < segments.length; i++) {
     if (dramaAbort) break;
+    const seg = segments[i];
     $$(".dialogue-item").forEach((el) => el.classList.remove("speaking-now"));
-    const curEl = $(`.dialogue-item[data-dlg-idx="${item.idx}"]`);
+    const curEl = $(`.dialogue-item[data-dlg-idx="${seg.dlgIdx}"]`);
     if (curEl) {
       curEl.classList.add("speaking-now");
       curEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-    const voice = charVoiceMap[item.character];
+
+    setBusy(true, `正在合成第 ${i + 1}/${segments.length} 句（${seg.character} · ${langLabel}）...`, "QWEN-AUDIO 3.1");
+    let res;
     try {
-      const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
-        method: "POST",
-        body: JSON.stringify({ episode_id: ep.id, lang: item.lang, voice, text: item.text }),
-      });
-      if (dramaAbort) break;
-      bar.style.display = "block";
-      label.textContent = `🎭 正在演绎：${item.character} (${voice}) · ${res.duration_sec}s`;
-      dl.href = res.audio_url;
-      player.src = res.audio_url;
-      await new Promise((resolve) => {
-        player.onended = resolve;
-        player.onerror = resolve;
-        player.play().catch(resolve);
-      });
-    } catch {
+      res = await nextPromise;
+    } catch (err) {
+      setBusy(false);
+      toast(`第 ${i + 1} 句合成中断：${err.message}`, true);
       break;
     }
+    setBusy(false);
+    if (dramaAbort) break;
+
+    // Gapless pre-fetch of Segment i+1 while Segment i plays!
+    if (i + 1 < segments.length) {
+      nextPromise = fetchSegment(segments[i + 1]);
+    }
+
+    // Collect WAV bytes for full-episode master download
+    fetch(res.audio_url)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((buf) => {
+        if (buf) wavBuffers[i] = buf;
+      })
+      .catch(() => {});
+
+    bar.style.display = "block";
+    label.textContent = `🎭 [${i + 1}/${segments.length}] ${seg.character} · ${res.voice_label || res.voice} · ${langLabel} (${res.duration_sec}s)`;
+    dl.href = res.audio_url;
+    dl.download = `AgentCanvas_${lang}_line${i + 1}.wav`;
+    player.src = res.audio_url;
+
+    await new Promise((resolve) => {
+      player.onended = resolve;
+      player.onerror = resolve;
+      player.play().catch(resolve);
+    });
   }
+
   $$(".dialogue-item").forEach((el) => el.classList.remove("speaking-now"));
+  setBusy(false);
+
+  // Stitch complete full-episode WAV master for 1-click download!
+  if (!dramaAbort && wavBuffers.filter(Boolean).length > 1) {
+    const fullBlob = concatWavArrayBuffers(wavBuffers);
+    if (fullBlob) {
+      if (stitchedBlobUrl) URL.revokeObjectURL(stitchedBlobUrl);
+      stitchedBlobUrl = URL.createObjectURL(fullBlob);
+      dl.href = stitchedBlobUrl;
+      dl.download = `AgentCanvas_${ws.project.title_zh}_${lang}_FullEpisode.wav`;
+      label.textContent = `✅ 完整 ${segments.length} 句多角色${langLabel}有声剧播放完毕（可点击右侧下载完整合集 .WAV）`;
+      toast(`✅ 完整 ${segments.length} 句${langLabel}演播完成！已自动合成整集 .WAV 母带可供下载。`);
+    }
+  }
+}
+
+async function playMultiCharacterDrama() {
+  const ep = getActiveEpisode();
+  const hasCantonese = (ep?.scenes || []).some((sc) => (sc.dialogues || []).some((d) => d.cantonese_alt));
+  await playFullEpisodeVoiceover(hasCantonese ? "yue_hk" : "zh", true);
 }
 
 // ============================================================================
-// CINEMA ANIMATIC THEATER & 720P WEBM EXPORTER
+// CINEMA ANIMATIC THEATER & 720P WEBM EXPORTER (PER-SHOT AUDIO-LOCKED SYNC!)
 // ============================================================================
 function openAnimaticTheater(autoRecord = false) {
   const ws = state.activeWorkspace;
@@ -1547,10 +1636,10 @@ function openAnimaticTheater(autoRecord = false) {
   if (!ws || !ep) return;
   const shots = ws.shots.filter((s) => s.episode_id === ep.id && s.image_url);
   if (!shots.length) {
-    toast("请先点击「国风分镜与视觉」渲染分镜画面后再播放预告片！", true);
+    toast("请先点击「国风分镜」渲染分镜画面后再播放预告片！", true);
     return;
   }
-  $("#animatic-title").textContent = `${ws.project.title_zh} · ${ws.project.title_en}（720p 动态预告片）`;
+  $("#animatic-title").textContent = `${ws.project.title_zh} · ${ws.project.title_en}（逐镜音画同步 720p 预告片）`;
   $("#animatic-modal").classList.add("open");
   runAnimaticPlay(autoRecord);
 }
@@ -1563,17 +1652,69 @@ async function runAnimaticPlay(recordWebm = false) {
   if (!shots.length) return;
 
   const voiceLang = $("#animatic-voice-lang")?.value || "yue_hk";
-  let voiceUrl = null;
+  const allDialogues = (ep.scenes || []).flatMap((sc) => sc.dialogues || []);
+  const transRec =
+    voiceLang === "en" || voiceLang === "pt"
+      ? ws.translations.find((t) => t.episode_id === ep.id && t.target_lang === voiceLang) ||
+        ws.translations.find((t) => t.target_lang === voiceLang)
+      : null;
+
+  // Build exact per-shot captions + speaker cast matched to the selected language!
+  const shotCaptions = [];
+  const shotSpeakers = [];
+  for (let i = 0; i < shots.length; i++) {
+    const sh = shots[i];
+    const dlg = allDialogues[i] || allDialogues[i % Math.max(1, allDialogues.length)];
+    let cap = "";
+    let spk = dlg?.character || "";
+    if (voiceLang === "yue_hk") {
+      cap =
+        (dlg && dlg.cantonese_alt) ||
+        (sh.dialogue_zh && !sh.dialogue_zh.includes("无对白") && !sh.dialogue_zh.includes("無對白") ? sh.dialogue_zh : sh.action_zh);
+    } else if (voiceLang === "en" || voiceLang === "pt") {
+      const transLines = String(transRec?.translated_script || "")
+        .split(/\n+/)
+        .map((l) => l.replace(/^[#>*\-\s]+/, "").trim())
+        .filter((l) => l.length > 18);
+      cap = transLines[i] || sh.dialogue_zh || sh.action_zh;
+      spk = dlg?.character || "";
+    } else {
+      cap =
+        sh.dialogue_zh && !sh.dialogue_zh.includes("无对白") && !sh.dialogue_zh.includes("無對白")
+          ? sh.dialogue_zh
+          : dlg?.line || sh.action_zh;
+    }
+    shotCaptions.push(cap);
+    shotSpeakers.push(spk);
+  }
+
+  // Synthesize PER-SHOT synced Qwen-Audio 3.1 voice clips (in 2 fast parallel batches of 2!)
+  const shotVoiceUrls = new Array(shots.length).fill(null);
   if (voiceLang !== "none") {
-    setBusy(true, "正在准备 Qwen-Audio 3.1 同步旁白音轨与古筝国风配乐...");
+    setBusy(true, `正在为全部 ${shots.length} 个分镜逐镜合成 Qwen-Audio 3.1 同步配音（男女分声线 + 精确对轨）...`, "ANIMATIC AUDIO SYNC");
     try {
-      const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
-        method: "POST",
-        body: JSON.stringify({ episode_id: ep.id, lang: voiceLang, voice: $("#voice-select")?.value || "longanqian_v3.1" }),
-      });
-      voiceUrl = res.audio_url;
-    } catch {
-      voiceUrl = null;
+      for (let i = 0; i < shots.length; i += 2) {
+        const batch = [i, i + 1].filter((idx) => idx < shots.length);
+        await Promise.all(
+          batch.map(async (idx) => {
+            try {
+              const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
+                method: "POST",
+                body: JSON.stringify({
+                  episode_id: ep.id,
+                  lang: voiceLang,
+                  character_name: shotSpeakers[idx] || undefined,
+                  character_index: idx,
+                  text: shotCaptions[idx],
+                }),
+              });
+              shotVoiceUrls[idx] = res.audio_url;
+            } catch {
+              shotVoiceUrls[idx] = null;
+            }
+          })
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -1584,7 +1725,7 @@ async function runAnimaticPlay(recordWebm = false) {
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   };
 
-  if (recordWebm) toast("🎥 正在实时录制 720p 国风有声预告片 (.WebM)，播完后自动下载！");
+  if (recordWebm) toast("🎥 正在实时录制逐镜音画同步 720p 国风预告片 (.WebM)，播完后自动下载！");
   const playBtn = $("#btn-animatic-play");
   if (playBtn) playBtn.textContent = recordWebm ? "● 录制播放中..." : "⏸ 播放中 (点击重播)";
 
@@ -1594,7 +1735,9 @@ async function runAnimaticPlay(recordWebm = false) {
       project: ws.project,
       episode: ep,
       shots,
-      voiceUrl,
+      shotVoiceUrls,
+      shotCaptions,
+      shotSpeakers,
       recordWebm,
       onProgress: (pct, elapsed, total) => {
         $("#animatic-progress-bar").style.width = `${(pct * 100).toFixed(1)}%`;
@@ -1602,7 +1745,7 @@ async function runAnimaticPlay(recordWebm = false) {
       },
       onFinished: (wasRecorded) => {
         if (playBtn) playBtn.textContent = "▶ 播放预告片";
-        toast(wasRecorded ? "✅ 720p 国风有声预告片 (.WebM) 已录制导出成功！" : "🎬 动态分镜预告片播放完毕");
+        toast(wasRecorded ? "✅ 逐镜音画同步 720p 国风预告片 (.WebM) 已录制导出成功！" : "🎬 逐镜同步预告片播放完毕");
       },
     });
   } catch (err) {
@@ -1717,35 +1860,88 @@ async function synthesizeAndPlayQwenAudio(lang, customText = null, targetBar = "
   const ws = state.activeWorkspace;
   const ep = getActiveEpisode();
   if (!ws || !ep) return;
-  const voice = $("#voice-select")?.value || "longanqian_v3.1";
-  const langLabel = { yue_hk: "香港粵語", zh: "標準國語", en: "English", pt: "Português" }[lang] || lang;
 
-  setBusy(true, `正在調用 Qwen-Audio 3.1 (qwen-audio-3.1-realtime-flash) 合成${langLabel}神經語音並寫入 R2...`);
-  try {
-    const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
-      method: "POST",
-      body: JSON.stringify({ episode_id: ep.id, lang, voice, text: customText }),
-    });
-    const bar = $(targetBar === "trans" ? "#trans-audio-bar" : "#studio-audio-bar");
-    const player = $(targetBar === "trans" ? "#trans-audio-player" : "#studio-audio-player");
-    const label = $(targetBar === "trans" ? "#trans-audio-label" : "#studio-audio-label");
-    const dl = $(targetBar === "trans" ? "#trans-audio-dl" : "#studio-audio-dl");
+  // Full script voiceover on Script tab uses complete multi-segment engine (NEVER truncates at 320 chars!)
+  if (!customText && targetBar === "script") {
+    await playFullEpisodeVoiceover(lang, $("#voice-select")?.value === "auto");
+    return;
+  }
 
-    if (bar && player && label && dl) {
-      bar.style.display = "block";
-      label.textContent = `🎙️ ${res.model_used} · ${langLabel} (${res.voice}) · ${res.duration_sec}s ${res.cached ? "⚡R2緩存" : "✓新合成入R2"}`;
-      dl.href = res.audio_url;
-      dl.download = `AgentCanvas_${lang}_${res.voice}.wav`;
-      player.src = res.audio_url;
-      player.play().catch(() => {});
+  // Translation or custom text: split cleanly into <=420 char sentences so EVERY word is spoken completely!
+  dramaAbort = false;
+  const rawText = String(customText || ep.script_markdown || "").replace(/[#>*_`]/g, " ").replace(/\s+/g, " ").trim();
+  const sentences = rawText.split(/(?<=[。！？.!?])\s*/).filter(Boolean);
+  const chunks = [];
+  let cur = "";
+  for (const s of sentences) {
+    if ((cur + " " + s).trim().length > 380 && cur) {
+      chunks.push(cur.trim());
+      cur = s;
+    } else {
+      cur = (cur + " " + s).trim();
     }
-    toast(`🎙️ Qwen-Audio 3.1 ${langLabel}配音已就緒（${res.duration_sec}s，已持久化至 R2）！`);
-  } catch (err) {
-    toast(`雲端配音切換至瀏覽器兜底：${err.message}`, true);
-    const webLang = { yue_hk: "zh-HK", zh: "zh-CN", en: "en-US", pt: "pt-PT" }[lang] || "zh-HK";
-    speakText(customText || ep.script_markdown, webLang);
-  } finally {
-    setBusy(false);
+  }
+  if (cur) chunks.push(cur.trim());
+  if (!chunks.length) chunks.push(rawText.slice(0, 380));
+
+  const selectedVoice = $("#voice-select")?.value || "auto";
+  const voiceOverride = selectedVoice === "auto" ? undefined : selectedVoice;
+  const langLabel = { yue_hk: "香港粤语", zh: "标准国语", en: "English", pt: "Português" }[lang] || lang;
+
+  const bar = $(targetBar === "trans" ? "#trans-audio-bar" : "#studio-audio-bar");
+  const player = $(targetBar === "trans" ? "#trans-audio-player" : "#studio-audio-player");
+  const label = $(targetBar === "trans" ? "#trans-audio-label" : "#studio-audio-label");
+  const dl = $(targetBar === "trans" ? "#trans-audio-dl" : "#studio-audio-dl");
+
+  const wavBuffers = [];
+  for (let i = 0; i < chunks.length; i++) {
+    if (dramaAbort) break;
+    setBusy(true, `正在调用 Qwen-Audio 3.1 合成${langLabel}第 ${i + 1}/${chunks.length} 段（完整不截断）...`, "QWEN-AUDIO 3.1");
+    try {
+      const res = await apiJson(`/api/projects/${encodeURIComponent(ws.project.id)}/audio`, {
+        method: "POST",
+        body: JSON.stringify({ episode_id: ep.id, lang, voice: voiceOverride, text: chunks[i] }),
+      });
+      setBusy(false);
+      if (dramaAbort) break;
+
+      fetch(res.audio_url)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((buf) => {
+          if (buf) wavBuffers[i] = buf;
+        })
+        .catch(() => {});
+
+      if (bar && player && label && dl) {
+        bar.style.display = "block";
+        label.textContent = `🎙️ [${i + 1}/${chunks.length}] ${langLabel} · ${res.voice_label || res.voice} · ${res.duration_sec}s ${res.cached ? "⚡R2缓存" : "✓新合成"}`;
+        dl.href = res.audio_url;
+        dl.download = `AgentCanvas_${lang}_${res.voice}.wav`;
+        player.src = res.audio_url;
+        await new Promise((resolve) => {
+          player.onended = resolve;
+          player.onerror = resolve;
+          player.play().catch(resolve);
+        });
+      }
+    } catch (err) {
+      setBusy(false);
+      toast(`云端配音切换至浏览器兜底：${err.message}`, true);
+      const webLang = { yue_hk: "zh-HK", zh: "zh-CN", en: "en-US", pt: "pt-PT" }[lang] || "zh-HK";
+      speakText(chunks[i], webLang);
+      break;
+    }
+  }
+  setBusy(false);
+  if (!dramaAbort && wavBuffers.filter(Boolean).length > 1 && dl && label) {
+    const fullBlob = concatWavArrayBuffers(wavBuffers);
+    if (fullBlob) {
+      if (stitchedBlobUrl) URL.revokeObjectURL(stitchedBlobUrl);
+      stitchedBlobUrl = URL.createObjectURL(fullBlob);
+      dl.href = stitchedBlobUrl;
+      dl.download = `AgentCanvas_${lang}_FullTrack.wav`;
+      label.textContent = `✅ 完整 ${chunks.length} 段${langLabel}配音已播放完毕（可下载完整 .WAV）`;
+    }
   }
 }
 

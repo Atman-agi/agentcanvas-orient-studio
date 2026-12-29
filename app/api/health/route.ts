@@ -24,9 +24,10 @@ export async function GET() {
         kv: { status: "connected" },
         r2: { status: "bound", bucket: "agentcanvas-orient-assets" },
         llm_primary: {
-          provider: env.DEEPSEEK_API_KEY ? "DeepSeek API" : "Cloudflare Workers AI",
-          model: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || MODELS.DEEPSEEK_PRIMARY) : MODELS.LLM_PRIMARY,
-          configured: Boolean(env.DEEPSEEK_API_KEY),
+          provider: env.DEEPSEEK_API_KEY || env.DEEPSEEK_API_KEY_2 ? "DeepSeek Dual-Key Parallel Pool" : "Cloudflare Workers AI",
+          model: env.DEEPSEEK_API_KEY || env.DEEPSEEK_API_KEY_2 ? (env.DEEPSEEK_MODEL || MODELS.DEEPSEEK_PRIMARY) : MODELS.LLM_PRIMARY,
+          configured: Boolean(env.DEEPSEEK_API_KEY || env.DEEPSEEK_API_KEY_2),
+          keys_active: [env.DEEPSEEK_API_KEY, env.DEEPSEEK_API_KEY_2].filter(Boolean).length,
           fallback: MODELS.LLM_PRIMARY,
         },
         voice_audio: {

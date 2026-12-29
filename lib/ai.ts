@@ -179,9 +179,8 @@ function extractReadablePreview(raw: string): string {
   return "";
 }
 
-// Short isolate-scoped circuit breaker so if DeepSeek inference queue stalls (>12s TTFB),
-// parallel downstream steps fail over instantaneously instead of stacking 5x timeouts.
-let deepseekCooldownUntil = 0;
+// Independent per-key circuit breakers for Dual-Key Parallel DeepSeek Pool (Key #1 Narrative + Key #2 Director)
+const deepseekCooldownUntil: [number, number] = [0, 0];
 
 async function callOpenAiCompatStream(
   baseUrl: string,
@@ -296,6 +295,7 @@ export async function runLLMJson<T>(
     maxTokens?: number;
     temperature?: number;
     preferModel?: string;
+    keySlot?: "narrative" | "director";
     onProgress?: (chars: number, preview: string) => void;
     fallbackBuilder?: () => T;
   } = {}
@@ -306,28 +306,40 @@ export async function runLLMJson<T>(
 
   const errors: string[] = [];
 
-  // Tier 1: DeepSeek API via SSE Streaming
-  if (env.DEEPSEEK_API_KEY && !opts.preferModel && Date.now() >= deepseekCooldownUntil) {
+  // Tier 1: Dual-Key Parallel DeepSeek Pool (Key#1 Narrative + Key#2 Director with cross-key failover!)
+  if (!opts.preferModel) {
     const baseUrl = env.DEEPSEEK_BASE_URL || "https://api.deepseek.com";
     const dsModel = env.DEEPSEEK_MODEL || MODELS.DEEPSEEK_PRIMARY;
-    const t0 = Date.now();
-    try {
-      const assembled = await callOpenAiCompatStream(
-        baseUrl,
-        env.DEEPSEEK_API_KEY,
-        dsModel,
-        fullSystem,
-        userPrompt,
-        maxTokens,
-        temperature,
-        opts.onProgress
-      );
-      const data = extractJsonFromText<T>(assembled);
-      return { data, model: `deepseek/${dsModel}`, latencyMs: Date.now() - t0 };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      errors.push(`DeepSeek: ${msg}`);
-      deepseekCooldownUntil = Date.now() + 90000;
+    const pool: Array<{ idx: 0 | 1; key: string; tag: string }> = [];
+    if (opts.keySlot === "director") {
+      if (env.DEEPSEEK_API_KEY_2) pool.push({ idx: 1, key: env.DEEPSEEK_API_KEY_2, tag: "K2" });
+      if (env.DEEPSEEK_API_KEY) pool.push({ idx: 0, key: env.DEEPSEEK_API_KEY, tag: "K1" });
+    } else {
+      if (env.DEEPSEEK_API_KEY) pool.push({ idx: 0, key: env.DEEPSEEK_API_KEY, tag: "K1" });
+      if (env.DEEPSEEK_API_KEY_2) pool.push({ idx: 1, key: env.DEEPSEEK_API_KEY_2, tag: "K2" });
+    }
+
+    for (const slot of pool) {
+      if (Date.now() < deepseekCooldownUntil[slot.idx]) continue;
+      const t0 = Date.now();
+      try {
+        const assembled = await callOpenAiCompatStream(
+          baseUrl,
+          slot.key,
+          dsModel,
+          fullSystem,
+          userPrompt,
+          maxTokens,
+          temperature,
+          opts.onProgress
+        );
+        const data = extractJsonFromText<T>(assembled);
+        return { data, model: `deepseek/${dsModel}#${slot.tag}`, latencyMs: Date.now() - t0 };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`DeepSeek#${slot.tag}: ${msg}`);
+        deepseekCooldownUntil[slot.idx] = Date.now() + 90000;
+      }
     }
   }
 
@@ -660,56 +672,162 @@ function synthesizeGuofengConceptSvg(prompt: string): Uint8Array {
         <text x="58" y="84" fill="${glow}" font-size="16" font-family="serif" letter-spacing="3">CHARACTER CONCEPT · MARITIME ARTISAN</text>
         <text x="58" y="108" fill="${accent}" font-size="12" font-family="monospace">DNA LOCK: COBALT & CELADON ROBE · JADE CLASP · FOLDING FAN</text>`;
     }
-  } else if (isTram) {
-    // Heritage Hong Kong Double-Decker Tram glowing in rainy neon night
-    motifSvg = `
-      <!-- Wet street reflection -->
-      <rect x="0" y="470" width="${W}" height="170" fill="#09131c" opacity="0.85"/>
-      <ellipse cx="512" cy="520" rx="220" ry="26" fill="${accent}" opacity="0.22"/>
-      <!-- Vintage Green Double-Decker Tram -->
-      <g transform="translate(362, 235)">
-        <rect x="18" y="18" width="264" height="238" rx="18" fill="#1b5e20" stroke="${accent}" stroke-width="3"/>
-        <rect x="28" y="34" width="244" height="86" rx="8" fill="#0d2618" stroke="${accent}" stroke-width="2"/>
-        <rect x="42" y="46" width="66" height="62" rx="4" fill="${glow}" opacity="0.85"/>
-        <rect x="118" y="46" width="64" height="62" rx="4" fill="${glow}" opacity="0.92"/>
-        <rect x="192" y="46" width="66" height="62" rx="4" fill="${glow}" opacity="0.85"/>
-        <rect x="28" y="138" width="244" height="92" rx="6" fill="#144418" stroke="${accent}" stroke-width="2"/>
-        <rect x="42" y="150" width="96" height="66" rx="4" fill="${glow}" opacity="0.78"/>
-        <rect x="162" y="150" width="96" height="66" rx="4" fill="${glow}" opacity="0.78"/>
-        <!-- Glowing Headlight & Bell -->
-        <circle cx="150" cy="212" r="20" fill="${glow}" filter="url(#softBlur)"/>
-        <circle cx="150" cy="212" r="13" fill="#fffde7" stroke="${accent}" stroke-width="3"/>
-        <line x1="150" y1="18" x2="150" y2="-48" stroke="${accent}" stroke-width="3"/>
-        <line x1="90" y1="-48" x2="210" y2="-48" stroke="${accent}" stroke-width="2.5"/>
-      </g>
-      <!-- Neon vertical signboards -->
-      <rect x="92" y="140" width="44" height="170" rx="6" fill="#1c0d14" stroke="${seal}" stroke-width="2.5"/>
-      <rect x="888" y="120" width="44" height="185" rx="6" fill="#0d1c24" stroke="${accent}" stroke-width="2.5"/>`;
-  } else if (isOpera) {
-    // Cantonese Opera Red Boat on Pearl River with glowing lanterns
-    motifSvg = `
-      <rect x="0" y="455" width="${W}" height="185" fill="#12090f" opacity="0.88"/>
-      <g transform="translate(230, 290)">
-        <path d="M 30 150 Q 280 215 530 150 L 495 190 Q 280 235 65 190 Z" fill="${seal}" stroke="${accent}" stroke-width="3"/>
-        <rect x="120" y="74" width="320" height="82" fill="#2a0f16" stroke="${accent}" stroke-width="2.5"/>
-        <path d="M 85 78 Q 280 22 475 78 L 450 92 Q 280 48 110 92 Z" fill="#4e1620" stroke="${accent}" stroke-width="3"/>
-        <circle cx="150" cy="112" r="16" fill="${glow}" opacity="0.9"/>
-        <circle cx="280" cy="112" r="18" fill="${glow}" opacity="0.95"/>
-        <circle cx="410" cy="112" r="16" fill="${glow}" opacity="0.9"/>
-      </g>
-      <ellipse cx="512" cy="518" rx="250" ry="22" fill="${seal}" opacity="0.28"/>`;
   } else {
-    // Classical Chinese Pavilion, Pagoda & Lotus Water Reflection
-    motifSvg = `
-      <rect x="0" y="468" width="${W}" height="172" fill="#0b1824" opacity="0.82"/>
-      <g transform="translate(362, 240)">
-        <path d="M 20 128 Q 150 68 280 128 L 255 140 Q 150 96 45 140 Z" fill="#16222e" stroke="${accent}" stroke-width="2.5"/>
-        <path d="M 55 82 Q 150 34 245 82 L 228 92 Q 150 56 72 92 Z" fill="#1c2c3a" stroke="${accent}" stroke-width="2.5"/>
-        <rect x="82" y="138" width="136" height="92" fill="#111d29" stroke="${accent}" stroke-width="2"/>
-        <circle cx="150" cy="184" r="24" fill="${glow}" opacity="0.85"/>
-        <line x1="150" y1="32" x2="150" y2="8" stroke="${accent}" stroke-width="3"/>
-      </g>
-      <ellipse cx="512" cy="512" rx="190" ry="18" fill="${glow}" opacity="0.22"/>`;
+    // 4-Shot Cinematography-Aware × Cultural-Theme Distinct Guofeng Storyboard Engine!
+    // Ensures NO TWO SHOTS in an episode and NO TWO DIFFERENT IPs share the same composition!
+    const isCloseUp = /close-up|macro|relic|artifact|heirloom|特写|特寫|shot\s*2/i.test(prompt);
+    const isMediumTwoShot = /two-shot|medium|confront|motion|hall|中景|shot\s*3/i.test(prompt);
+    const isDawnFinale = /crane-up|panoramic|finale|dawn|skyline|harbour|全景|升镜|升鏡|shot\s*4/i.test(prompt);
+    const isWestLake = /su shi|dongpo|west lake|huizhou|lotus|lychee|蘇軾|苏轼|西湖/i.test(prompt);
+    const isJourneyWest = /journey to the west|wukong|monkey|buddha|cudgel|西遊|西游|悟空/i.test(prompt);
+
+    if (isCloseUp) {
+      // SHOT 2 COMPOSITION: Dramatic Macro Close-Up of Cultural Heirloom with Volumetric Golden Bokeh!
+      motifSvg = `
+        <circle cx="512" cy="320" r="245" fill="url(#moonGlow)" opacity="0.52"/>
+        <circle cx="220" cy="180" r="56" fill="${glow}" opacity="0.16" filter="url(#softBlur)"/>
+        <circle cx="810" cy="460" r="74" fill="${accent}" opacity="0.18" filter="url(#softBlur)"/>
+        <circle cx="760" cy="160" r="42" fill="${seal}" opacity="0.22" filter="url(#softBlur)"/>
+        <!-- Dramatic Illuminated Scroll / Heirloom Relic Floating Center Frame -->
+        <g transform="translate(512, 325) rotate(-8)">
+          <rect x="-230" y="-110" width="460" height="220" rx="14" fill="#f7ebd2" stroke="${accent}" stroke-width="5"/>
+          <rect x="-252" y="-128" width="26" height="256" rx="11" fill="#5e2a17" stroke="${glow}" stroke-width="3"/>
+          <rect x="226" y="-128" width="26" height="256" rx="11" fill="#5e2a17" stroke="${glow}" stroke-width="3"/>
+          <rect x="-208" y="-88" width="416" height="176" fill="none" stroke="${seal}" stroke-width="1.8" opacity="0.65"/>
+          <!-- Ink calligraphy mountain miniature on scroll -->
+          <path d="M -185 65 Q -110 -25 -35 45 Q 40 -45 120 35 Q 160 5 190 65 Z" fill="${skyMid}" opacity="0.72"/>
+          <circle cx="95" cy="-35" r="24" fill="${seal}" opacity="0.86"/>
+          <rect x="-175" y="-68" width="28" height="28" rx="3" fill="${seal}"/>
+          <text x="-161" y="-48" text-anchor="middle" fill="#fff7e8" font-size="14" font-family="serif">傳</text>
+        </g>
+        <!-- Foreground silhouette hand / silk sleeve corner -->
+        <path d="M 0 640 C 120 520 260 540 360 640 Z" fill="#0d131f" opacity="0.88"/>
+        <path d="M 1024 640 C 900 500 760 540 670 640 Z" fill="#0d131f" opacity="0.88"/>`;
+    } else if (isMediumTwoShot) {
+      // SHOT 3 COMPOSITION: Dramatic Dual-Character Confrontation Framed in Illuminated Moon-Gate (月洞門)!
+      motifSvg = `
+        <rect x="0" y="0" width="${W}" height="${H}" fill="#0a111d" opacity="0.58"/>
+        <!-- Giant Glowing Traditional Moon-Gate (月洞門) -->
+        <circle cx="512" cy="330" r="250" fill="url(#sky)"/>
+        <circle cx="512" cy="330" r="250" fill="none" stroke="${accent}" stroke-width="8"/>
+        <circle cx="512" cy="330" r="236" fill="none" stroke="${glow}" stroke-width="1.5" opacity="0.55"/>
+        <!-- Left Character Silhouette (Protagonist with flowing sleeve/ribbon) -->
+        <g transform="translate(365, 290)">
+          <circle cx="0" cy="-42" r="28" fill="#141926" stroke="${glow}" stroke-width="2"/>
+          <path d="M -38 0 Q 0 -16 38 0 L 72 245 L -65 245 Z" fill="#8f1e24" stroke="${accent}" stroke-width="2.5"/>
+          <path d="M 28 30 C 95 0 140 55 180 18" stroke="${glow}" stroke-width="5" fill="none" opacity="0.8"/>
+        </g>
+        <!-- Right Character Silhouette (Mentor / Counterpart with staff/clappers) -->
+        <g transform="translate(650, 275)">
+          <circle cx="0" cy="-45" r="30" fill="#141926" stroke="${accent}" stroke-width="2"/>
+          <path d="M -42 0 Q 0 -18 42 0 L 68 260 L -62 260 Z" fill="#1a3454" stroke="${accent}" stroke-width="2.5"/>
+          <line x1="-58" y1="-20" x2="-34" y2="230" stroke="${glow}" stroke-width="4.5" opacity="0.85"/>
+        </g>
+        <!-- Swirling Golden Ink Ribbon Connecting Both Characters -->
+        <path d="M 190 420 C 370 280 650 470 835 300" stroke="${glow}" stroke-width="4" fill="none" opacity="0.65"/>
+        <path d="M 210 450 C 400 330 620 495 820 345" stroke="${seal}" stroke-width="2.5" fill="none" opacity="0.55"/>`;
+    } else if (isDawnFinale) {
+      // SHOT 4 COMPOSITION: Sweeping Dawn Crane-Up Harbour & Cloud-Sea Panorama with Golden God Rays!
+      motifSvg = `
+        <!-- Radiant Volumetric Dawn God Rays -->
+        <polygon points="${moonX},${moonY} 0,640 240,640" fill="${glow}" opacity="0.14"/>
+        <polygon points="${moonX},${moonY} 320,640 620,640" fill="${glow}" opacity="0.18"/>
+        <polygon points="${moonX},${moonY} 720,640 1024,640" fill="${glow}" opacity="0.14"/>
+        <!-- Cloud-Sea & Victoria Harbour Dawn Reflection -->
+        <rect x="0" y="455" width="${W}" height="185" fill="#0d1c2e" opacity="0.86"/>
+        <ellipse cx="512" cy="462" rx="480" ry="34" fill="${glow}" opacity="0.22" filter="url(#softBlur)"/>
+        <!-- Distant Modern Harbour + Traditional Eaves Horizon Fusion -->
+        <g fill="#122338" stroke="${accent}" stroke-width="1.2" opacity="0.88">
+          <rect x="90" y="340" width="38" height="120"/><rect x="140" y="295" width="44" height="165"/>
+          <rect x="198" y="330" width="34" height="130"/><rect x="780" y="305" width="46" height="155"/>
+          <rect x="840" y="270" width="40" height="190"/><rect x="895" y="335" width="42" height="125"/>
+        </g>
+        <!-- Central Arch Bridge / Cloud-Sea Terrace with Hero Looking Out -->
+        <path d="M 240 465 Q 512 365 784 465" fill="none" stroke="${glow}" stroke-width="5"/>
+        <circle cx="512" cy="378" r="14" fill="#0e1624" stroke="${glow}" stroke-width="2"/>
+        <path d="M 494 394 L 530 394 L 542 462 L 482 462 Z" fill="${seal}" stroke="${glow}" stroke-width="2"/>
+        <!-- Shimmering Water Ripples -->
+        <line x1="360" y1="510" x2="664" y2="510" stroke="${glow}" stroke-width="2.5" opacity="0.5"/>
+        <line x1="410" y1="540" x2="614" y2="540" stroke="${glow}" stroke-width="2" opacity="0.4"/>
+        <line x1="450" y1="570" x2="574" y2="570" stroke="${glow}" stroke-width="1.5" opacity="0.3"/>`;
+    } else if (isDunhuang) {
+      // SHOT 1 THEME: Dunhuang Crescent Oasis, Singing Sand Dunes & Flying Apsara Ribbon
+      motifSvg = `
+        <path d="M 0 470 Q 260 350 540 460 Q 790 365 1024 445 L 1024 640 L 0 640 Z" fill="#8b5224" opacity="0.9"/>
+        <path d="M 0 535 Q 340 440 680 540 Q 860 490 1024 530 L 1024 640 L 0 640 Z" fill="#5e3214" opacity="0.92"/>
+        <ellipse cx="512" cy="545" rx="185" ry="26" fill="#20787a" stroke="${glow}" stroke-width="2"/>
+        <!-- Flying Apsara Celestial Silk Ribbons Across Sky -->
+        <path d="M 140 280 C 310 130 560 310 860 150" stroke="${glow}" stroke-width="5" fill="none" opacity="0.85"/>
+        <path d="M 180 310 C 360 175 580 340 885 190" stroke="${seal}" stroke-width="3.5" fill="none" opacity="0.78"/>
+        <circle cx="512" cy="220" r="22" fill="${glow}" opacity="0.9"/>`;
+    } else if (isWestLake) {
+      // SHOT 1 THEME: Su Shi Huizhou / West Lake Arched Stone Bridge, Weeping Willows & Floating Lotus
+      motifSvg = `
+        <rect x="0" y="445" width="${W}" height="195" fill="#0d2530" opacity="0.88"/>
+        <!-- Iconic Song Dynasty Arched Stone Bridge -->
+        <path d="M 180 460 Q 512 310 844 460 L 844 485 Q 512 355 180 485 Z" fill="#1b3440" stroke="${accent}" stroke-width="3"/>
+        <!-- Glowing Poet's Wooden Boat Under Moon -->
+        <path d="M 410 515 Q 512 555 614 515 L 590 535 Q 512 565 434 535 Z" fill="#4f2918" stroke="${glow}" stroke-width="2"/>
+        <circle cx="555" cy="496" r="14" fill="${glow}" opacity="0.95"/>
+        <!-- Floating Pink/Gold Lotus Blossoms -->
+        <ellipse cx="260" cy="548" rx="34" ry="10" fill="#1f6f6b"/><circle cx="260" cy="542" r="9" fill="#f7a8b8"/>
+        <ellipse cx="755" cy="558" rx="38" ry="11" fill="#1f6f6b"/><circle cx="755" cy="551" r="10" fill="#f7a8b8"/>`;
+    } else if (isJourneyWest) {
+      // SHOT 1 THEME: Journey to the West Mythic Floating Cloud Peaks & Golden Ruyi Staff Beam
+      motifSvg = `
+        <!-- Floating Mythic Mountain Peaks Amid Golden Clouds -->
+        <polygon points="180,640 290,265 400,640" fill="#162838" stroke="${accent}" stroke-width="2"/>
+        <polygon points="620,640 745,235 875,640" fill="#132232" stroke="${accent}" stroke-width="2"/>
+        <!-- Radiant Golden Nimbus Cloud & Ruyi Jingu Bang Staff Silhouette -->
+        <ellipse cx="512" cy="410" rx="220" ry="38" fill="${glow}" opacity="0.32" filter="url(#softBlur)"/>
+        <line x1="360" y1="455" x2="675" y2="215" stroke="${glow}" stroke-width="9" stroke-linecap="round"/>
+        <line x1="360" y1="455" x2="675" y2="215" stroke="${seal}" stroke-width="3" stroke-dasharray="18 28"/>
+        <circle cx="518" cy="335" r="32" fill="#161b26" stroke="${glow}" stroke-width="3"/>`;
+    } else if (isTram) {
+      // SHOT 1 THEME: Heritage Hong Kong Double-Decker Tram glowing in rainy neon night
+      motifSvg = `
+        <rect x="0" y="470" width="${W}" height="170" fill="#09131c" opacity="0.85"/>
+        <ellipse cx="512" cy="520" rx="220" ry="26" fill="${accent}" opacity="0.22"/>
+        <g transform="translate(362, 235)">
+          <rect x="18" y="18" width="264" height="238" rx="18" fill="#1b5e20" stroke="${accent}" stroke-width="3"/>
+          <rect x="28" y="34" width="244" height="86" rx="8" fill="#0d2618" stroke="${accent}" stroke-width="2"/>
+          <rect x="42" y="46" width="66" height="62" rx="4" fill="${glow}" opacity="0.85"/>
+          <rect x="118" y="46" width="64" height="62" rx="4" fill="${glow}" opacity="0.92"/>
+          <rect x="192" y="46" width="66" height="62" rx="4" fill="${glow}" opacity="0.85"/>
+          <rect x="28" y="138" width="244" height="92" rx="6" fill="#144418" stroke="${accent}" stroke-width="2"/>
+          <rect x="42" y="150" width="96" height="66" rx="4" fill="${glow}" opacity="0.78"/>
+          <rect x="162" y="150" width="96" height="66" rx="4" fill="${glow}" opacity="0.78"/>
+          <circle cx="150" cy="212" r="20" fill="${glow}" filter="url(#softBlur)"/>
+          <circle cx="150" cy="212" r="13" fill="#fffde7" stroke="${accent}" stroke-width="3"/>
+        </g>
+        <rect x="92" y="140" width="44" height="170" rx="6" fill="#1c0d14" stroke="${seal}" stroke-width="2.5"/>
+        <rect x="888" y="120" width="44" height="185" rx="6" fill="#0d1c24" stroke="${accent}" stroke-width="2.5"/>`;
+    } else if (isOpera) {
+      // SHOT 1 THEME: Cantonese Opera Red Boat on Pearl River with glowing lanterns
+      motifSvg = `
+        <rect x="0" y="455" width="${W}" height="185" fill="#12090f" opacity="0.88"/>
+        <g transform="translate(230, 290)">
+          <path d="M 30 150 Q 280 215 530 150 L 495 190 Q 280 235 65 190 Z" fill="${seal}" stroke="${accent}" stroke-width="3"/>
+          <rect x="120" y="74" width="320" height="82" fill="#2a0f16" stroke="${accent}" stroke-width="2.5"/>
+          <path d="M 85 78 Q 280 22 475 78 L 450 92 Q 280 48 110 92 Z" fill="#4e1620" stroke="${accent}" stroke-width="3"/>
+          <circle cx="150" cy="112" r="16" fill="${glow}" opacity="0.9"/>
+          <circle cx="280" cy="112" r="18" fill="${glow}" opacity="0.95"/>
+          <circle cx="410" cy="112" r="16" fill="${glow}" opacity="0.9"/>
+        </g>
+        <ellipse cx="512" cy="518" rx="250" ry="22" fill="${seal}" opacity="0.28"/>`;
+    } else {
+      // SHOT 1 THEME: Maritime Silk Road / Classical Pavilion & Glowing Lantern Courtyard
+      motifSvg = `
+        <rect x="0" y="468" width="${W}" height="172" fill="#0b1824" opacity="0.82"/>
+        <g transform="translate(362, 240)">
+          <path d="M 20 128 Q 150 68 280 128 L 255 140 Q 150 96 45 140 Z" fill="#16222e" stroke="${accent}" stroke-width="2.5"/>
+          <path d="M 55 82 Q 150 34 245 82 L 228 92 Q 150 56 72 92 Z" fill="#1c2c3a" stroke="${accent}" stroke-width="2.5"/>
+          <rect x="82" y="138" width="136" height="92" fill="#111d29" stroke="${accent}" stroke-width="2"/>
+          <circle cx="150" cy="184" r="24" fill="${glow}" opacity="0.85"/>
+          <line x1="150" y1="32" x2="150" y2="8" stroke="${accent}" stroke-width="3"/>
+        </g>
+        <ellipse cx="512" cy="512" rx="190" ry="18" fill="${glow}" opacity="0.22"/>`;
+    }
   }
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">

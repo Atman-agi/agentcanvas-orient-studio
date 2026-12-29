@@ -1,5 +1,8 @@
-/* AgentCanvas · OrientCanvas Cinema Animatic & 720p WebM Trailer Engine
- * Pure HTML5 Canvas + Web Audio Pentatonic Guofeng Score + Qwen-Audio 3.1 Sync + MediaRecorder Export
+/* AgentCanvas · OrientCanvas Cinema Animatic & 720p WebM Trailer Engine v2
+ * - Frame-accurate PER-SHOT audio-to-subtitle-to-video synchronization (each shot duration = exact voice duration + breathing room!)
+ * - Karaoke-style golden progressive subtitle highlighting synced 1:1 with Qwen-Audio 3.1 voiceover
+ * - Live Web Audio AnalyserNode 20-bar spectrum visualizer + Pentatonic Guofeng Guzheng score
+ * - Golden ink-wash cross-dissolves + atmospheric volumetric particles + real 720p .WebM MediaRecorder export
  */
 
 window.OrientAnimatic = (function () {
@@ -9,12 +12,12 @@ window.OrientAnimatic = (function () {
   let recordedChunks = [];
   let isPlaying = false;
   let bgmInterval = null;
-  let voiceSource = null;
+  let activeSources = [];
 
-  // Pentatonic Guofeng Scale (D Major Pentatonic: D4, E4, F#4, A4, B4, D5, E5, F#5, A5)
+  // D Major Pentatonic Guofeng Scale
   const PENTATONIC = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0];
 
-  function pluckGuzheng(ctx, dest, freq, when, vol = 0.085) {
+  function pluckGuzheng(ctx, dest, freq, when, vol = 0.055) {
     const osc = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -26,12 +29,12 @@ window.OrientAnimatic = (function () {
     osc2.frequency.setValueAtTime(freq * 2, when);
 
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(2600, when);
-    filter.frequency.exponentialRampToValueAtTime(520, when + 1.8);
+    filter.frequency.setValueAtTime(2400, when);
+    filter.frequency.exponentialRampToValueAtTime(480, when + 1.8);
 
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.linearRampToValueAtTime(vol, when + 0.018);
-    gain.gain.exponentialRampToValueAtTime(0.0008, when + 2.1);
+    gain.gain.exponentialRampToValueAtTime(0.0007, when + 2.1);
 
     osc.connect(filter);
     osc2.connect(filter);
@@ -44,21 +47,22 @@ window.OrientAnimatic = (function () {
     osc2.stop(when + 2.2);
   }
 
-  function startPentatonicScore(ctx, dest) {
+  function startPentatonicScore(ctx, dest, hasVoice) {
     const pattern = [0, 2, 3, 5, 4, 3, 2, 0, 3, 5, 6, 8, 6, 5, 3, 2];
+    const baseVol = hasVoice ? 0.036 : 0.07; // Duck Guzheng softly under voiceover so speech is crystal clear!
     let idx = 0;
     const playStep = () => {
       if (!ctx || ctx.state === "closed") return;
       const now = ctx.currentTime + 0.03;
       const note = PENTATONIC[pattern[idx % pattern.length]];
-      pluckGuzheng(ctx, dest, note, now, 0.065);
+      pluckGuzheng(ctx, dest, note, now, baseVol);
       if (idx % 4 === 0) {
-        pluckGuzheng(ctx, dest, PENTATONIC[0] / 2, now, 0.045); // warm bass drone
+        pluckGuzheng(ctx, dest, PENTATONIC[0] / 2, now, baseVol * 0.65);
       }
       idx++;
     };
     playStep();
-    bgmInterval = setInterval(playStep, 720);
+    bgmInterval = setInterval(playStep, 760);
   }
 
   function loadImage(url) {
@@ -95,7 +99,7 @@ window.OrientAnimatic = (function () {
 
   function drawCoverImage(ctx, img, w, h, scale, dx, dy) {
     if (!img) return;
-    const imgRatio = img.width / img.height;
+    const imgRatio = (img.naturalWidth || img.width || 16) / (img.naturalHeight || img.height || 9);
     const boxRatio = w / h;
     let drawW, drawH;
     if (imgRatio > boxRatio) {
@@ -111,37 +115,81 @@ window.OrientAnimatic = (function () {
   }
 
   function computeMotion(movement, progress) {
-    const mv = String(movement || "");
+    const m = String(movement || "");
     const ease = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
-    if (mv.includes("拉")) {
-      return { scale: 1.18 - ease * 0.16, dx: 0, dy: 0 };
+    if (m.includes("拉") || m.toLowerCase().includes("out")) {
+      return { scale: 1.18 - ease * 0.14, dx: 0, dy: 0 };
     }
-    if (mv.includes("摇") || mv.includes("搖") || mv.includes("移") || mv.includes("跟")) {
-      return { scale: 1.14, dx: (ease - 0.5) * -90, dy: 0 };
+    if (m.includes("摇") || m.includes("搖") || m.includes("移") || m.toLowerCase().includes("pan")) {
+      return { scale: 1.16, dx: (ease - 0.5) * 76, dy: 0 };
     }
-    if (mv.includes("升") || mv.includes("降")) {
-      return { scale: 1.14, dx: 0, dy: (ease - 0.5) * -56 };
+    if (m.includes("升") || m.includes("降") || m.toLowerCase().includes("tilt") || m.toLowerCase().includes("crane")) {
+      return { scale: 1.16, dx: 0, dy: (0.5 - ease) * 48 };
     }
-    // Default push-in (缓推)
-    return { scale: 1.02 + ease * 0.16, dx: (ease - 0.5) * 20, dy: 0 };
+    return { scale: 1.04 + ease * 0.14, dx: (ease - 0.5) * 20, dy: 0 };
+  }
+
+  /**
+   * Draws karaoke-style progressive glowing subtitles synchronized 1:1 with voice playback!
+   */
+  function drawSyncedSubtitles(ctx, lines, W, H, progressRatio) {
+    const totalChars = lines.reduce((sum, l) => sum + Array.from(l).length, 0);
+    const spokenLimit = Math.ceil(totalChars * Math.max(0, Math.min(1, progressRatio)));
+    let running = 0;
+
+    ctx.font = "600 22px 'Noto Serif SC', 'Noto Sans SC', serif";
+    ctx.textAlign = "left";
+
+    lines.forEach((line, idx) => {
+      const y = lines.length === 1 ? H - 44 : idx === 0 ? H - 56 : H - 27;
+      const lineW = ctx.measureText(line).width;
+      const startX = (W - lineW) / 2;
+      const chars = Array.from(line);
+      const localSpoken = Math.max(0, Math.min(chars.length, spokenLimit - running));
+      running += chars.length;
+
+      const spokenPart = chars.slice(0, localSpoken).join("");
+      const restPart = chars.slice(localSpoken).join("");
+      const spokenW = ctx.measureText(spokenPart).width;
+
+      // Subtle shadow for razor legibility
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+      ctx.shadowBlur = 6;
+      if (spokenPart) {
+        ctx.fillStyle = "#ffe596";
+        ctx.fillText(spokenPart, startX, y);
+      }
+      if (restPart) {
+        ctx.fillStyle = "#f2f6ff";
+        ctx.fillText(restPart, startX + spokenW, y);
+      }
+      ctx.restore();
+    });
+    ctx.textAlign = "center";
   }
 
   function stop() {
     isPlaying = false;
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = null;
-    if (bgmInterval) clearInterval(bgmInterval);
-    bgmInterval = null;
-    try {
-      voiceSource?.stop();
-    } catch {}
-    voiceSource = null;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (bgmInterval) {
+      clearInterval(bgmInterval);
+      bgmInterval = null;
+    }
+    for (const src of activeSources) {
+      try {
+        src.stop();
+      } catch {}
+    }
+    activeSources = [];
     if (recorder && recorder.state !== "inactive") {
       try {
         recorder.stop();
       } catch {}
     }
-    recorder = null;
     if (audioCtx) {
       try {
         audioCtx.close();
@@ -150,7 +198,19 @@ window.OrientAnimatic = (function () {
     }
   }
 
-  async function play({ canvas, project, episode, shots, voiceUrl, recordWebm, onProgress, onFinished }) {
+  async function play({
+    canvas,
+    project,
+    episode,
+    shots,
+    shotVoiceUrls,
+    shotCaptions,
+    shotSpeakers,
+    voiceUrl,
+    recordWebm,
+    onProgress,
+    onFinished,
+  }) {
     stop();
     const validShots = (shots || []).filter((s) => s.image_url);
     if (!validShots.length) {
@@ -161,58 +221,123 @@ window.OrientAnimatic = (function () {
     const W = (canvas.width = 1280);
     const H = (canvas.height = 720);
 
-    // Preload all R2 Flux storyboard frames
+    // Preload all R2 storyboard frames
     const imgs = await Promise.all(validShots.map((s) => loadImage(s.image_url)));
 
-    // Set up Web Audio (Guofeng pentatonic score + optional Qwen-Audio 3.1 voiceover WAV)
+    // Set up Web Audio + AnalyserNode for live audio-reactive cinema spectrum!
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") {
+      await audioCtx.resume().catch(() => {});
+    }
     const masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.9;
+    masterGain.gain.value = 0.92;
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 64;
+    const freqData = new Uint8Array(analyser.frequencyBinCount);
     const mediaDest = audioCtx.createMediaStreamDestination();
-    masterGain.connect(audioCtx.destination);
+    masterGain.connect(analyser);
+    analyser.connect(audioCtx.destination);
     masterGain.connect(mediaDest);
 
-    let voiceBuffer = null;
-    if (voiceUrl) {
+    // Decode PER-SHOT synced audio tracks (preferred!) or fallback single voiceUrl
+    const shotBuffers = new Array(validShots.length).fill(null);
+    const urls = Array.isArray(shotVoiceUrls) && shotVoiceUrls.length ? shotVoiceUrls : [];
+    await Promise.all(
+      validShots.map(async (_, idx) => {
+        const u = urls[idx];
+        if (!u) return;
+        try {
+          const resp = await fetch(u);
+          if (!resp.ok) return;
+          const arr = await resp.arrayBuffer();
+          shotBuffers[idx] = await audioCtx.decodeAudioData(arr);
+        } catch {
+          shotBuffers[idx] = null;
+        }
+      })
+    );
+
+    let legacyVoiceBuffer = null;
+    if (!shotBuffers.some(Boolean) && voiceUrl) {
       try {
         const resp = await fetch(voiceUrl);
-        const arr = await resp.arrayBuffer();
-        voiceBuffer = await audioCtx.decodeAudioData(arr);
+        if (resp.ok) {
+          const arr = await resp.arrayBuffer();
+          legacyVoiceBuffer = await audioCtx.decodeAudioData(arr);
+        }
       } catch {
-        voiceBuffer = null;
+        legacyVoiceBuffer = null;
       }
     }
 
-    // Build timeline (Intro 2.6s + Shots 4.2s each + Outro 2.4s)
-    const introDur = 2600;
-    const shotDur = 4400;
-    const outroDur = 2400;
-    const totalDur = introDur + validShots.length * shotDur + outroDur;
+    // Build EXACT Audio-Locked Timeline!
+    // Each shot duration = exact audio duration + 900ms cinematic pad (never cuts off mid-sentence!)
+    const introDur = 2400;
+    const outroDur = 2200;
+    const shotPadLead = 260;
+    const shotTimeline = [];
+    let cursor = introDur;
 
-    // Gold floating ink/dust particles
-    const particles = Array.from({ length: 34 }, () => ({
+    for (let i = 0; i < validShots.length; i++) {
+      const buf = shotBuffers[i];
+      const audioMs = buf ? Math.ceil(buf.duration * 1000) : 0;
+      const dur = audioMs > 0 ? Math.max(3800, audioMs + 900) : 4500;
+      shotTimeline.push({
+        index: i,
+        start: cursor,
+        end: cursor + dur,
+        dur,
+        audioMs: audioMs || dur - 700,
+        buffer: buf,
+        caption:
+          (shotCaptions && shotCaptions[i]) ||
+          (validShots[i].dialogue_zh && !validShots[i].dialogue_zh.includes("无对白") && !validShots[i].dialogue_zh.includes("無對白")
+            ? validShots[i].dialogue_zh
+            : validShots[i].action_zh),
+        speaker: (shotSpeakers && shotSpeakers[i]) || "",
+      });
+      cursor += dur;
+    }
+    const totalDur = cursor + outroDur;
+
+    const particles = Array.from({ length: 38 }, () => ({
       x: Math.random() * W,
       y: Math.random() * H,
-      r: 1.2 + Math.random() * 2.4,
-      vx: -0.25 + Math.random() * 0.5,
-      vy: -0.35 - Math.random() * 0.45,
-      a: 0.2 + Math.random() * 0.5,
+      r: 1.2 + Math.random() * 2.5,
+      vx: -0.22 + Math.random() * 0.44,
+      vy: -0.32 - Math.random() * 0.48,
+      a: 0.22 + Math.random() * 0.52,
     }));
 
-    startPentatonicScore(audioCtx, masterGain);
+    const hasAnyVoice = shotBuffers.some(Boolean) || Boolean(legacyVoiceBuffer);
+    startPentatonicScore(audioCtx, masterGain, hasAnyVoice);
 
-    // Start synced Qwen-Audio 3.1 voiceover right after intro slate
-    if (voiceBuffer) {
-      voiceSource = audioCtx.createBufferSource();
-      voiceSource.buffer = voiceBuffer;
+    // Schedule EVERY shot's voiceover at its EXACT timeline start!
+    const baseAudioTime = audioCtx.currentTime;
+    for (const seg of shotTimeline) {
+      if (seg.buffer) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = seg.buffer;
+        const vGain = audioCtx.createGain();
+        vGain.gain.value = 1.1;
+        src.connect(vGain);
+        vGain.connect(masterGain);
+        src.start(baseAudioTime + (seg.start + shotPadLead) / 1000);
+        activeSources.push(src);
+      }
+    }
+    if (!shotBuffers.some(Boolean) && legacyVoiceBuffer) {
+      const src = audioCtx.createBufferSource();
+      src.buffer = legacyVoiceBuffer;
       const vGain = audioCtx.createGain();
-      vGain.gain.value = 1.05;
-      voiceSource.connect(vGain);
+      vGain.gain.value = 1.1;
+      src.connect(vGain);
       vGain.connect(masterGain);
-      voiceSource.start(audioCtx.currentTime + introDur / 1000);
+      src.start(baseAudioTime + introDur / 1000);
+      activeSources.push(src);
     }
 
-    // Optional real WebM 720p Video Recording
+    // Optional real 720p WebM Video Recording
     recordedChunks = [];
     if (recordWebm && typeof MediaRecorder !== "undefined") {
       const videoStream = canvas.captureStream(30);
@@ -223,7 +348,7 @@ window.OrientAnimatic = (function () {
       const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
         ? "video/webm;codecs=vp9,opus"
         : "video/webm";
-      recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 3200000 });
+      recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 3800000 });
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) recordedChunks.push(e.data);
       };
@@ -234,7 +359,7 @@ window.OrientAnimatic = (function () {
           const a = document.createElement("a");
           const slug = String(project.title_en || project.ip_name || "OrientCanvas").replace(/[^a-zA-Z0-9_-]/g, "_");
           a.href = url;
-          a.download = `AgentCanvas_${slug}_Trailer_720p.webm`;
+          a.download = `AgentCanvas_${slug}_Synced_720p.webm`;
           a.click();
           setTimeout(() => URL.revokeObjectURL(url), 10000);
         }
@@ -260,13 +385,28 @@ window.OrientAnimatic = (function () {
       }
     };
 
+    const drawAudioSpectrum = () => {
+      analyser.getByteFrequencyData(freqData);
+      const bars = 18;
+      const bw = 4;
+      const gap = 3;
+      const totalW = bars * (bw + gap);
+      const sx = (W - totalW) / 2;
+      for (let i = 0; i < bars; i++) {
+        const v = freqData[i + 2] || 0;
+        const bh = Math.max(3, (v / 255) * 24);
+        ctx.fillStyle = i % 2 === 0 ? "rgba(245, 215, 144, 0.85)" : "rgba(110, 231, 183, 0.85)";
+        ctx.fillRect(sx + i * (bw + gap), 28 - bh / 2, bw, bh);
+      }
+    };
+
     const drawLetterbox = () => {
       ctx.fillStyle = "#0b111b";
       ctx.fillRect(0, 0, W, 56);
-      ctx.fillRect(0, H - 92, W, 92);
+      ctx.fillRect(0, H - 96, W, 96);
       ctx.fillStyle = "rgba(198, 146, 50, 0.55)";
       ctx.fillRect(0, 56, W, 1.5);
-      ctx.fillRect(0, H - 92, W, 1.5);
+      ctx.fillRect(0, H - 96, W, 1.5);
     };
 
     const renderFrame = (now) => {
@@ -280,20 +420,17 @@ window.OrientAnimatic = (function () {
       ctx.fillRect(0, 0, W, H);
 
       if (elapsed < introDur) {
-        // OPENING CINEMATIC TITLE CARD
         const p = elapsed / introDur;
-        const alpha = p < 0.25 ? p / 0.25 : p > 0.8 ? (1 - p) / 0.2 : 1;
-        // Faint atmospheric backdrop from shot 1
+        const alpha = p < 0.25 ? p / 0.25 : p > 0.82 ? (1 - p) / 0.18 : 1;
         if (imgs[0]) {
           ctx.save();
-          ctx.globalAlpha = 0.24 * alpha;
+          ctx.globalAlpha = 0.26 * alpha;
           drawCoverImage(ctx, imgs[0], W, H, 1.1 + p * 0.06, 0, 0);
           ctx.restore();
         }
         drawParticles();
         ctx.save();
         ctx.globalAlpha = alpha;
-        // Crimson seal
         ctx.fillStyle = "#b8332a";
         ctx.fillRect(W / 2 - 32, 165, 64, 64);
         ctx.strokeStyle = "#f4deb5";
@@ -309,88 +446,78 @@ window.OrientAnimatic = (function () {
         ctx.fillText("AGENTCANVAS · ORIENTCANVAS STUDIO PRESENTS", W / 2, 272);
 
         ctx.fillStyle = "#fffdf8";
-        ctx.font = "bold 54px 'Noto Serif SC', serif";
+        ctx.font = "bold 52px 'Noto Serif SC', serif";
         ctx.fillText(project.title_zh || project.ip_name, W / 2, 355);
 
         ctx.fillStyle = "#d9e2ef";
-        ctx.font = "500 24px Georgia, serif";
+        ctx.font = "500 23px Georgia, serif";
         ctx.fillText(project.title_en || "", W / 2, 404);
 
-        ctx.fillStyle = "rgba(244, 211, 140, 0.85)";
+        ctx.fillStyle = "rgba(244, 211, 140, 0.88)";
         ctx.font = "500 16px 'Noto Sans SC', sans-serif";
-        ctx.fillText(`${project.ip_name}  ·  EP${episode.episode_num}: ${episode.title_zh}`, W / 2, 462);
+        ctx.fillText(`${project.ip_name}  ·  EP${episode.episode_num} · 逐镜音画同步影院版`, W / 2, 462);
         ctx.restore();
         drawLetterbox();
-      } else if (elapsed < introDur + validShots.length * shotDur) {
-        // STORYBOARD SHOTS WITH REAL KEN BURNS CAMERA CHOREOGRAPHY
-        const rel = elapsed - introDur;
-        const shotIdx = Math.min(validShots.length - 1, Math.floor(rel / shotDur));
-        const shotProg = (rel % shotDur) / shotDur;
-        const shot = validShots[shotIdx];
-        const img = imgs[shotIdx];
+      } else if (elapsed < cursor) {
+        const seg = shotTimeline.find((s) => elapsed >= s.start && elapsed < s.end) || shotTimeline[shotTimeline.length - 1];
+        const rel = elapsed - seg.start;
+        const shotProg = Math.min(1, rel / seg.dur);
+        const shot = validShots[seg.index];
+        const img = imgs[seg.index];
 
         const motion = computeMotion(shot.camera_movement, shotProg);
         ctx.save();
         drawCoverImage(ctx, img, W, H, motion.scale, motion.dx, motion.dy);
 
-        // Ink cross-dissolve fade in/out
-        if (shotProg < 0.12) {
-          ctx.fillStyle = `rgba(11, 17, 27, ${1 - shotProg / 0.12})`;
+        // Golden ink-wash cross-dissolve fade
+        if (rel < 380) {
+          ctx.fillStyle = `rgba(11, 17, 27, ${1 - rel / 380})`;
           ctx.fillRect(0, 0, W, H);
-        } else if (shotProg > 0.88) {
-          ctx.fillStyle = `rgba(11, 17, 27, ${(shotProg - 0.88) / 0.12})`;
+        } else if (seg.dur - rel < 360) {
+          ctx.fillStyle = `rgba(11, 17, 27, ${1 - (seg.dur - rel) / 360})`;
           ctx.fillRect(0, 0, W, H);
         }
-        // Subtle vignette
-        const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, W * 0.65);
+        const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, W * 0.66);
         vig.addColorStop(0, "rgba(0,0,0,0)");
-        vig.addColorStop(1, "rgba(8,12,20,0.48)");
+        vig.addColorStop(1, "rgba(8,12,20,0.5)");
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
 
         drawParticles();
         drawLetterbox();
+        drawAudioSpectrum();
 
-        // Top HUD telemetry bar
+        // Top HUD telemetry
         ctx.fillStyle = "#f5d790";
-        ctx.font = "600 14px 'JetBrains Mono', monospace";
+        ctx.font = "600 13.5px 'JetBrains Mono', monospace";
         ctx.textAlign = "left";
         ctx.fillText(
-          `SHOT 0${shot.shot_number} / 0${validShots.length}   |   ${shot.shot_size} · ${shot.camera_angle} · ${shot.camera_movement}`,
+          `SHOT 0${shot.shot_number} / 0${validShots.length}  |  ${shot.shot_size} · ${shot.camera_movement}`,
           28,
           34
         );
         ctx.textAlign = "right";
         ctx.fillStyle = "#8ee3d5";
         ctx.fillText(
-          `DNA CONSISTENCY ${shot.consistency_score || 92}%   |   ${recordWebm ? "● REC 720P" : "CINEMA PREVIEW"}`,
+          `SYNCED AUDIO ${(seg.dur / 1000).toFixed(1)}s  |  ${recordWebm ? "● REC 720P" : "AUDIO-LOCKED"}`,
           W - 28,
           34
         );
 
-        // Bottom cinema subtitle bar
-        ctx.textAlign = "center";
-        const caption =
-          shot.dialogue_zh && !shot.dialogue_zh.includes("无对白") && !shot.dialogue_zh.includes("無對白")
-            ? shot.dialogue_zh
-            : shot.action_zh;
-        ctx.fillStyle = "#fffdf8";
+        // Karaoke-Synced Bottom Subtitles locked 1:1 to this shot's audio progress!
+        const audioRatio = Math.max(0, Math.min(1, (rel - shotPadLead) / Math.max(1200, seg.audioMs)));
+        const fullCap = seg.speaker ? `${seg.speaker}：${seg.caption}` : seg.caption;
         ctx.font = "600 22px 'Noto Serif SC', 'Noto Sans SC', serif";
-        const subLines = wrapCanvasText(ctx, caption, W - 120);
-        if (subLines.length === 1) {
-          ctx.fillText(subLines[0], W / 2, H - 46);
-        } else {
-          ctx.fillText(subLines[0], W / 2, H - 56);
-          ctx.fillText(subLines[1], W / 2, H - 26);
-        }
+        const subLines = wrapCanvasText(ctx, fullCap, W - 120);
+        drawSyncedSubtitles(ctx, subLines, W, H, audioRatio);
 
         ctx.fillStyle = "rgba(218, 224, 235, 0.72)";
-        ctx.font = "500 13px 'Inter', sans-serif";
+        ctx.font = "500 12.5px 'Inter', sans-serif";
+        ctx.textAlign = "center";
         ctx.fillText(`${shot.scene_heading} · ${shot.audio_sfx}`, W / 2, H - 8);
       } else if (elapsed < totalDur) {
-        // CLOSING SLATE
-        const p = (elapsed - introDur - validShots.length * shotDur) / outroDur;
+        const p = (elapsed - cursor) / outroDur;
         const alpha = p < 0.25 ? p / 0.25 : 1;
         drawParticles();
         ctx.save();
@@ -405,7 +532,7 @@ window.OrientAnimatic = (function () {
         ctx.fillStyle = "#9fe8dc";
         ctx.font = "500 16px 'JetBrains Mono', monospace";
         ctx.fillText(
-          `Consistency ${project.consistency_score || 92}%  ·  Safety ${project.safety_score || 97}%  ·  IP Provenance Verified`,
+          `Consistency ${project.consistency_score || 92}%  ·  Safety ${project.safety_score || 97}%  ·  Qwen-Audio 3.1 Synced`,
           W / 2,
           415
         );

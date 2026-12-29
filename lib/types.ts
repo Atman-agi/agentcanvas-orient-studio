@@ -5,6 +5,7 @@ export interface EnvBindings {
   AI: Ai;
   ASSETS: Fetcher;
   DEEPSEEK_API_KEY?: string;
+  DEEPSEEK_API_KEY_2?: string;
   DEEPSEEK_BASE_URL?: string;
   DEEPSEEK_MODEL?: string;
   BACKUP_LLM_API_KEY?: string;

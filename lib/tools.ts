@@ -390,6 +390,7 @@ Return strictly valid JSON with keys:
     {
       maxTokens: 1600,
       temperature: 0.45,
+      keySlot: "narrative",
       onProgress: params.onProgress,
       fallbackBuilder: () => ({
         name_zh: targetName,
@@ -731,6 +732,7 @@ Write 3 crisp, cinematic scenes rich in cultural motifs and emotional punch.`;
   }>(env, sys, userPrompt, {
     maxTokens: 2300,
     temperature: 0.6,
+    keySlot: "narrative",
     onProgress: params.onProgress,
     fallbackBuilder: () => {
       const lead = params.worldview.characters[0] || { name: "林清远", role: "主角", personality: "坚定温润" };
@@ -1023,6 +1025,7 @@ Produce ${count} cohesive, filmable storyboard shots.`,
     {
       maxTokens: 2000,
       temperature: 0.45,
+      keySlot: "director",
       onProgress: params.onProgress,
       fallbackBuilder: () => {
         const lead = params.worldview.characters[0];
@@ -1219,9 +1222,10 @@ export async function toolGuofengVisualStudio(
     const resultsBatch = await Promise.all(
       batch.map(async (shot) => {
         try {
-          const img = await runFluxGuofengImage(env, shot.visual_prompt_en, 4);
+          const richPrompt = `Shot ${shot.shot_number} (${shot.shot_size}): ${shot.visual_prompt_en}`;
+          const img = await runFluxGuofengImage(env, richPrompt, 4);
           const ext = img.contentType.includes("svg") ? "svg" : img.contentType === "image/png" ? "png" : "jpg";
-          const r2Key = `visuals/${params.project_id}/${shot.id}.${ext}`;
+          const r2Key = `visuals/${params.project_id}/${shot.id}-v2.${ext}`;
           await env.R2.put(r2Key, img.bytes, {
             httpMetadata: { contentType: img.contentType, cacheControl: "public, max-age=31536000" },
             customMetadata: {
@@ -1383,6 +1387,7 @@ Provide the full cultural translation + at least 3-5 rich Cultural Allusion Anno
     {
       maxTokens: 2100,
       temperature: 0.45,
+      keySlot: "narrative",
       onProgress: params.onProgress,
       fallbackBuilder: () => {
         const isPt = params.target_lang === "pt";
@@ -1580,6 +1585,7 @@ ${params.episode.script_markdown.slice(0, 2400)}`,
     {
       maxTokens: 1700,
       temperature: 0.3,
+      keySlot: "director",
       onProgress: params.onProgress,
       fallbackBuilder: () => ({
         ip_classification: params.worldview.ip_license_type,
@@ -1774,6 +1780,7 @@ Provide 4 tailored distribution_channels (covering global streaming/short-video,
     {
       maxTokens: 1700,
       temperature: 0.45,
+      keySlot: "director",
       onProgress: params.onProgress,
       fallbackBuilder: () => ({
         commercial_readiness_score: 94,
