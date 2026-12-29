@@ -371,14 +371,16 @@ function synthesizeGuofengConceptSvg(prompt: string): Uint8Array {
   let motifSvg = "";
   if (isPortrait) {
     // Multi-Archetype DNA-Matched Guofeng Character Concept Turnaround Sheets!
-    const isFemaleOpera =
-      p.includes("huadan") || p.includes("diva") || p.includes("opera") || p.includes("phoenix") || p.includes("female") || p.includes("woman") || p.includes("crimson") || p.includes("水袖") || p.includes("花旦");
-    const isElderMaster =
-      p.includes("elder") || p.includes("uncle") || p.includes("old man") || p.includes("60s") || p.includes("70s") || p.includes("master") || p.includes("beard") || p.includes("clapper") || p.includes("grandpa") || p.includes("tangzhuang");
-    const isGirl =
-      p.includes("girl") || p.includes("pigtail") || p.includes("raincoat") || p.includes("9-year") || p.includes("child") || p.includes("boots");
+    // Use strict word boundaries so "Masterpiece" never falsely matches "master"!
     const isTramSpirit =
-      p.includes("tram spirit") || p.includes("anthropomorphic") || p.includes("headlights for eyes") || p.includes("conductor") || p.includes("ticket punch");
+      /\b(tram spirit|anthropomorphic|headlights for eyes|conductor|ticket punch)\b|阿叮/i.test(prompt);
+    const isGirl =
+      /\b(girl|pigtail|pigtails|raincoat|9-year|child|boots)\b|小月/i.test(prompt);
+    const isElderMaster =
+      /\b(elder|elderly|uncle|old man|60s|70s|master|beard|clapper|clappers|grandpa|tangzhuang)\b|陳伯|陈伯|掌板|師傅|师傅|祖父/i.test(prompt);
+    const isFemaleOpera =
+      !isElderMaster &&
+      (/\b(huadan|diva|opera|phoenix|female|woman|crimson|hairpin|water sleeves)\b|花旦|紅霓|红霓|水袖/i.test(prompt));
 
     if (isTramSpirit) {
       // Archetype A: Whimsical Vintage Hong Kong Double-Decker Tram Spirit (阿叮)

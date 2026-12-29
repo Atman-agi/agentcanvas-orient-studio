@@ -31,7 +31,7 @@ export async function POST(
 
     const img = await runFluxGuofengImage(env, prompt, 4);
     const ext = img.contentType.includes("svg") ? "svg" : img.contentType === "image/png" ? "png" : "jpg";
-    const hash = (await sha256Hex(`${id}|${char.name}|${ws.project.guofeng_style}|v2`)).slice(0, 10);
+    const hash = (await sha256Hex(`${id}|${char.name}|${ws.project.guofeng_style}|v3`)).slice(0, 10);
     const r2Key = `characters/${id}/char-${idx}-${hash}.${ext}`;
 
     await env.R2.put(r2Key, img.bytes, {
